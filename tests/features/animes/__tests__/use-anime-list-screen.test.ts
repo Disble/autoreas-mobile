@@ -2,6 +2,8 @@ import { act, renderHook } from "@testing-library/react-native";
 import { useNetworkState } from "expo-network";
 import { useToast } from "heroui-native";
 import type { AnimeDayFilter } from "../../../../src/features/animes/anime.types";
+import { consumeForcedRefresh } from "../../../../src/features/anime-covers/anime-covers-force.helpers";
+import { resetAnimeCoversRuntimeForTests } from "../../../../src/features/anime-covers/anime-covers-runtime.helpers";
 import { useAnimeListScreen } from "../../../../src/features/animes/ui/AnimeListScreen/use-anime-list-screen";
 import {
   allActiveAnimes,
@@ -91,6 +93,7 @@ describe("useAnimeListScreen", () => {
   let consoleWarnSpy: jest.SpyInstance;
 
   beforeEach(() => {
+    resetAnimeCoversRuntimeForTests();
     jest.clearAllMocks();
     consoleWarnSpy = jest.spyOn(console, "warn").mockImplementation(() => undefined);
     jest.useFakeTimers();
@@ -137,6 +140,24 @@ describe("useAnimeListScreen", () => {
     expect(result.current.selectedFilter).toBe("Viernes");
     expect(result.current.animes).toEqual(animeByFilter.Viernes);
     expect(mockUseAnimeList).toHaveBeenLastCalledWith("Viernes");
+  });
+
+  it("marca el siguiente refresh de portadas como forzado antes de la sincronización manual", async () => {
+    let forcedWhenSyncStarted = false;
+
+    mockManualSync.mockImplementationOnce(async () => {
+      forcedWhenSyncStarted = consumeForcedRefresh(Date.now());
+
+      return 0;
+    });
+
+    const { result } = renderHook(() => useAnimeListScreen({}));
+
+    await act(async () => {
+      await result.current.handleRefresh();
+    });
+
+    expect(forcedWhenSyncStarted).toBe(true);
   });
 
   it("mantiene el filtro seleccionado después de un refresh exitoso", async () => {

@@ -95,7 +95,7 @@ describe('snapshot heal on demand (ADR 009 R-7)', () => {
 
     await expect(healSnapshotOnDemand(freshDatabase(), 'always', () => 5)).resolves.toBeUndefined();
 
-    expect(warnSpy).toHaveBeenCalledWith('[useForegroundResync] Resync failed', failure);
+    expect(warnSpy).toHaveBeenCalledWith('[snapshotHeal] Resync failed', failure);
 
     warnSpy.mockRestore();
   });

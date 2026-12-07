@@ -109,8 +109,10 @@ import {
   coverFileExists,
   deleteCoverFile,
   discardCoverInboxEntry,
-  listCoverInboxEntries,
+  discardImagelessCoverInboxSidecars,
   getCoverFileUri,
+  getCoverInboxImageUri,
+  listCoverInboxEntries,
   listCoverFileNames,
   readCoverManifest,
   writeCoverImage,
@@ -134,67 +136,82 @@ describe('cover-files I/O', () => {
   });
 
   describe('readCoverManifest', () => {
-    it('returns an empty manifest when the manifest file does not exist', async () => {
-      expect(await readCoverManifest()).toEqual({ version: 1, entries: {} });
+    const MANIFEST_URI = 'file:///document/covers/manifest.json';
+    const TEMP_URI = 'file:///document/covers/manifest.json.tmp';
+    const validManifest = {
+      version: 1,
+      entries: {
+        a1: {
+          status: 'image',
+          fileName: 'a1-x.jpg',
+          etag: '"x"',
+          checkedAt: 1,
+          nextAttemptAt: 2,
+          failureCount: 0,
+          sourceKey: null,
+        },
+      },
+    };
+
+    it('reports `missing` when neither the manifest nor its temp file exists', async () => {
+      await expect(readCoverManifest()).resolves.toEqual({ kind: 'missing' });
     });
 
-    it('reads and parses a previously written manifest', async () => {
-      store.set('file:///document/covers/manifest.json', {
-        content: JSON.stringify({
-          version: 1,
-          entries: {
-            a1: {
-              status: 'image',
-              fileName: 'a1-x.jpg',
-              etag: '"x"',
-              checkedAt: 1,
-              nextAttemptAt: 2,
-              failureCount: 0,
-            },
-          },
-        }),
+    it('reports `read` with the parsed manifest', async () => {
+      store.set(MANIFEST_URI, { content: JSON.stringify(validManifest) });
+
+      await expect(readCoverManifest()).resolves.toEqual({ kind: 'read', manifest: validManifest });
+    });
+
+    it('falls back to the temp file when the manifest is missing', async () => {
+      store.set(TEMP_URI, { content: JSON.stringify(validManifest) });
+
+      await expect(readCoverManifest()).resolves.toEqual({ kind: 'read', manifest: validManifest });
+    });
+
+    it('does not fall back to the temp file when the manifest exists but is corrupt', async () => {
+      store.set(MANIFEST_URI, { content: '{not json' });
+      store.set(TEMP_URI, { content: JSON.stringify(validManifest) });
+
+      await expect(readCoverManifest()).resolves.toMatchObject({ kind: 'failed', reason: 'invalid_json' });
+    });
+
+    it('reports `failed` with `invalid_json` for text that is not JSON', async () => {
+      store.set(MANIFEST_URI, { content: '{not json' });
+
+      const result = await readCoverManifest();
+
+      expect(result).toMatchObject({ kind: 'failed', reason: 'invalid_json' });
+      expect((result as { error: unknown }).error).toBeInstanceOf(Error);
+    });
+
+    it('reports `failed` with `schema_invalid` for JSON of the wrong shape or version', async () => {
+      store.set(MANIFEST_URI, { content: JSON.stringify({ version: 2, entries: {} }) });
+
+      await expect(readCoverManifest()).resolves.toMatchObject({ kind: 'failed', reason: 'schema_invalid' });
+    });
+
+    it('reports `failed` with `schema_invalid` for an entry without a sourceKey', async () => {
+      const { sourceKey: _omitted, ...withoutSourceKey } = validManifest.entries.a1;
+
+      store.set(MANIFEST_URI, {
+        content: JSON.stringify({ version: 1, entries: { a1: withoutSourceKey } }),
       });
 
-      const manifest = await readCoverManifest();
-
-      expect(manifest.entries.a1?.fileName).toBe('a1-x.jpg');
+      await expect(readCoverManifest()).resolves.toMatchObject({ kind: 'failed', reason: 'schema_invalid' });
     });
 
-    it('reads the complete temp file a write left behind when it was cut off before the move', async () => {
-      store.set('file:///document/covers/manifest.json.tmp', {
-        content: JSON.stringify({
-          version: 1,
-          entries: {
-            a1: {
-              status: 'image',
-              fileName: 'a1-x.jpg',
-              etag: '"x"',
-              checkedAt: 1,
-              nextAttemptAt: 2,
-              failureCount: 0,
-            },
-          },
-        }),
-      });
+    it('reports `failed` with `unreadable` when the file cannot be read, and never as an empty manifest', async () => {
+      store.set(MANIFEST_URI, { content: JSON.stringify(validManifest) });
+      const textSpy = jest
+        .spyOn(ExpoFileSystemMock.File.prototype, 'text')
+        .mockRejectedValueOnce(new Error('EIO'));
 
-      const manifest = await readCoverManifest();
-
-      expect(manifest.entries.a1?.fileName).toBe('a1-x.jpg');
-    });
-
-    it('prefers the manifest over a leftover temp file', async () => {
-      store.set('file:///document/covers/manifest.json', {
-        content: JSON.stringify({ version: 1, entries: {} }),
-      });
-      store.set('file:///document/covers/manifest.json.tmp', { content: '{half written' });
-
-      await expect(readCoverManifest()).resolves.toEqual({ version: 1, entries: {} });
-    });
-
-    it('returns an empty manifest for corrupt JSON without throwing', async () => {
-      store.set('file:///document/covers/manifest.json', { content: '{not json' });
-
-      await expect(readCoverManifest()).resolves.toEqual({ version: 1, entries: {} });
+      try {
+        await expect(readCoverManifest()).resolves.toMatchObject({ kind: 'failed', reason: 'unreadable' });
+      } finally {
+        textSpy.mockRestore();
+      }
     });
   });
 
@@ -225,12 +242,13 @@ describe('cover-files I/O', () => {
             checkedAt: 1,
             nextAttemptAt: 2,
             failureCount: 0,
+            sourceKey: null,
           },
         },
       });
       await writeCoverManifest({ version: 1, entries: {} });
 
-      expect(await readCoverManifest()).toEqual({ version: 1, entries: {} });
+      await expect(readCoverManifest()).resolves.toEqual({ kind: 'read', manifest: { version: 1, entries: {} } });
     });
   });
 
@@ -304,14 +322,51 @@ describe('cover-files I/O', () => {
       ]);
     });
 
-    it('deletes a sidecar that is not valid JSON or not a v1 entry, including one naming a path', async () => {
+    it('skips, and never deletes, a sidecar whose image is gone', async () => {
       createdDirectories.add(INBOX);
-      store.set(`${INBOX}/broken.json`, { content: '{' });
-      store.set(`${INBOX}/old.json`, { content: JSON.stringify({ ...sidecar, version: 2 }) });
-      store.set(`${INBOX}/escape.json`, { content: JSON.stringify({ ...sidecar, imageFileName: '../covers/x.jpg' }) });
+      store.set(`${INBOX}/a_002f1.json`, { content: JSON.stringify(sidecar) });
 
       expect(await listCoverInboxEntries()).toEqual([]);
-      expect(Array.from(store.keys()).filter((uri) => uri.startsWith(INBOX))).toEqual([]);
+      expect(store.has(`${INBOX}/a_002f1.json`)).toBe(true);
+    });
+
+    it('removes only the sidecars whose image is gone, and keeps whole pairs and unreadable sidecars', async () => {
+      createdDirectories.add(INBOX);
+      store.set(`${INBOX}/a_002f1.json`, { content: JSON.stringify(sidecar) });
+      store.set(`${INBOX}/a_002f1.jpg`, { content: new Uint8Array([1]) });
+      store.set(`${INBOX}/gone.json`, { content: JSON.stringify({ ...sidecar, imageFileName: 'gone.jpg' }) });
+      store.set(`${INBOX}/broken.json`, { content: '{' });
+
+      await discardImagelessCoverInboxSidecars();
+
+      expect([...store.keys()].filter((key) => key.startsWith(`${INBOX}/`)).sort()).toEqual([
+        `${INBOX}/a_002f1.jpg`,
+        `${INBOX}/a_002f1.json`,
+        `${INBOX}/broken.json`,
+      ]);
+    });
+
+    it('removes nothing when there is no inbox directory', async () => {
+      await expect(discardImagelessCoverInboxSidecars()).resolves.toBeUndefined();
+    });
+
+    it('skips, and never deletes, a sidecar it cannot use', async () => {
+      createdDirectories.add(INBOX);
+      store.set(`${INBOX}/a_002f1.json`, { content: JSON.stringify(sidecar) });
+      store.set(`${INBOX}/a_002f1.jpg`, { content: new Uint8Array([1]) });
+      store.set(`${INBOX}/broken.json`, { content: '{' });
+      store.set(`${INBOX}/old.json`, { content: JSON.stringify({ ...sidecar, version: 2 }) });
+
+      const entries = await listCoverInboxEntries();
+
+      expect(entries.map((entry) => entry.sidecarFileName)).toEqual(['a_002f1.json']);
+      expect(store.has(`${INBOX}/broken.json`)).toBe(true);
+      expect(store.has(`${INBOX}/old.json`)).toBe(true);
+    });
+
+    it('resolves the file URI of an inbox image without touching disk', () => {
+      expect(getCoverInboxImageUri('a_002f1.jpg')).toBe(`${INBOX}/a_002f1.jpg`);
+      expect(store.size).toBe(0);
     });
 
     it('moves an inbox image into covers under its new name, replacing a stale file there', async () => {

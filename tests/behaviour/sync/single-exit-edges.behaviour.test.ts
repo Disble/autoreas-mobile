@@ -28,10 +28,6 @@ jest.mock('../../../src/infrastructure/db/native-runtime/native-runtime.helpers'
 }));
 
 // Fire-and-forget image work, not an outbound kind: stubbed so the response queue is about the sends.
-jest.mock('../../../src/features/sync/cover-sweep/cover-sweep.helpers', () => ({
-  runCoverSweep: jest.fn().mockResolvedValue(undefined),
-}));
-
 /** A reconcile answer that confirms nothing and pulls nothing. */
 const EMPTY_RECONCILE = {
   status: 202,

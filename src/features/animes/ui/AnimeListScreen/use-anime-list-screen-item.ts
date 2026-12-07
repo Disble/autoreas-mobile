@@ -1,4 +1,4 @@
-import { useCoverUriStore } from "../../../../infrastructure/store/cover-uri-store/cover-uri-store.constants";
+import { useAnimeCover } from "../../../anime-covers";
 import type { AnimeCardProps } from "../AnimeCard/anime-card.types";
 import type { AnimeListScreenItemProps } from "./anime-list-screen.types";
 
@@ -21,7 +21,7 @@ export function useAnimeListScreenItem(props: AnimeListScreenItemProps): AnimeCa
   const animeId = anime._id;
 
   // 3. Context/3rd Party Hooks
-  const coverUri = useCoverUriStore((state) => state.coverUriByAnimeId[animeId] ?? null);
+  const coverUri = useAnimeCover(animeId);
 
   // 6. Callbacks
   const onCapMinus = () => {

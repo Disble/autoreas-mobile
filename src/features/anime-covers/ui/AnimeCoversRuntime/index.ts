@@ -1,0 +1,1 @@
+export { AnimeCoversRuntime } from './AnimeCoversRuntime';

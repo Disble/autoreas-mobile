@@ -25,12 +25,6 @@ jest.mock('../../../src/infrastructure/db/native-runtime/native-runtime.helpers'
   useOptionalLiveQuery: (_query: unknown, fallback: unknown) => ({ data: fallback }),
 }));
 
-// The cover sweep is fire-and-forget image work after a `ws_sync_required` cycle, not an outbound
-// kind; stubbing it keeps the fake bridge's response queue about the sends under test.
-jest.mock('../../../src/features/sync/cover-sweep/cover-sweep.helpers', () => ({
-  runCoverSweep: jest.fn().mockResolvedValue(undefined),
-}));
-
 /** The answer to the pull a delivered rating owes: the bridge's ["season"] row lands through it. */
 const RATING_PULL_ANSWER = {
   status: 202,

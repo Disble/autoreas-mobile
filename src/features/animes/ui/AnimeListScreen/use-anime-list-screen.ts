@@ -1,3 +1,4 @@
+import { markNextAnimeCoversRefreshForced } from "../../../anime-covers";
 import { useNetworkState } from "expo-network";
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
@@ -134,6 +135,9 @@ export function useAnimeListScreen(
     if (!isManualSyncEnabled) {
       return;
     }
+
+    // A manual refresh revalidates every cover, but only if this sync actually reaches the Bridge.
+    markNextAnimeCoversRefreshForced();
 
     await runManualRefresh({ manualSync, setIsRefreshing, syncFacts, toast });
   };
