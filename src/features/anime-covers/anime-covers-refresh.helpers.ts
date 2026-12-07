@@ -239,6 +239,10 @@ async function settleRefresh(
 
   await Promise.all(toDiscard.map((entry) => deps.inbox.discard(entry)));
 
+  if (decision.discardSuperseded) {
+    await deps.inbox.discardImageless();
+  }
+
   const discarded = new Set(toDiscard.map((entry) => entry.sidecarFileName));
 
   publishAnimeCovers({

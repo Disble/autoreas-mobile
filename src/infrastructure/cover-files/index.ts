@@ -4,6 +4,7 @@ export {
   coverFileExists,
   deleteCoverFile,
   discardCoverInboxEntry,
+  discardImagelessCoverInboxSidecars,
   getCoverFileUri,
   getCoverInboxImageUri,
   listCoverFileNames,

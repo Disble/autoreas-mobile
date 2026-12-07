@@ -6,7 +6,8 @@ import type { AdoptedInboxFold, AnimeCoversDependencies, CoverInboxFoldPlan } fr
  * match what really happened. A pair whose final entry no longer names the planned file (a new image
  * was downloaded, or the answer cleared it) is superseded and moved nowhere; an answer that kept the
  * planned file name (not_modified, transient, unknown) still has its image moved. A pair whose move throws or returns false is skipped: its entry goes back to what it was
- * before the plan, it is not discarded, the problem is recorded, and the rest carry on.
+ * before the plan, the problem is recorded, and the rest carry on; a sidecar left without its image is
+ * removed by the sweep that follows a clean pass.
  */
 export async function adoptPlannedCovers(
   deps: AnimeCoversDependencies,

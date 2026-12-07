@@ -31,6 +31,7 @@ describe('refreshAnimeCovers', () => {
     expect(fake.callLog.filter((call) => /^(writeImage|writeManifest|deleteFile|adopt|discard)/.test(call))).toEqual([
       'writeImage:a1-n.jpg',
       'writeManifest',
+      'discardImageless',
     ]);
     expect(Object.keys(fake.writtenManifests[0].entries)).toEqual(['a1']);
     expect(useAnimeCoversStore.getState()).toEqual({
@@ -256,7 +257,7 @@ describe('refreshAnimeCovers', () => {
 
     await refreshAnimeCovers(rawDb, {}, fake.deps);
 
-    expect(fake.mutations()).toEqual(['adopt:a1-bg.jpg->a1-bg.jpg', 'writeManifest', `discard:${pair.sidecarFileName}`]);
+    expect(fake.mutations()).toEqual(['adopt:a1-bg.jpg->a1-bg.jpg', 'writeManifest', `discard:${pair.sidecarFileName}`, 'discardImageless']);
     expect(fake.writtenManifests[0].entries.a1).toMatchObject({ fileName: 'a1-bg.jpg', status: 'image' });
     expect(fake.deps.source.getAnimeCover).not.toHaveBeenCalled();
     expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual({ a1: 'file:///covers/a1-bg.jpg' });
@@ -286,7 +287,7 @@ describe('refreshAnimeCovers', () => {
     expect(clean.callLog).toContain(`discard:${pair.sidecarFileName}`);
   });
 
-  it('skips an inbox pair whose image is gone: keeps its previous entry, is not discarded, is recorded; the others carry on', async () => {
+  it('skips an inbox pair whose image is gone: keeps its previous entry, is recorded, and its sidecar goes in the clean-pass sweep; the others carry on', async () => {
     const previous = buildEntry({ status: 'absent', nextAttemptAt: NOW + 1000, sourceKey: 'source-a1' });
     const gone = foldable('a1');
     const kept = foldable('a2');
@@ -304,6 +305,7 @@ describe('refreshAnimeCovers', () => {
       'adopt:a2-bg.jpg->a2-bg.jpg',
       'writeManifest',
       `discard:${kept.sidecarFileName}`,
+      'discardImageless',
     ]);
     expect(fake.writtenManifests[0].entries.a1).toEqual(previous);
     expect(fake.writtenManifests[0].entries.a2).toMatchObject({ fileName: 'a2-bg.jpg' });
@@ -318,7 +320,7 @@ describe('refreshAnimeCovers', () => {
 
     await refreshAnimeCovers(rawDb, { force: true }, fake.deps);
 
-    expect(fake.mutations()).toEqual(['adopt:a1-bg.jpg->a1-bg.jpg', 'writeManifest', `discard:${pair.sidecarFileName}`]);
+    expect(fake.mutations()).toEqual(['adopt:a1-bg.jpg->a1-bg.jpg', 'writeManifest', `discard:${pair.sidecarFileName}`, 'discardImageless']);
     expect(fake.writtenManifests[0].entries.a1).toMatchObject({ fileName: 'a1-bg.jpg' });
     expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual({ a1: 'file:///covers/a1-bg.jpg' });
   });
@@ -425,11 +427,7 @@ describe('refreshAnimeCovers', () => {
     const summary = await refreshAnimeCovers(rawDb, {}, fake.deps);
 
     expect(summary.outcome).toBe('incomplete');
-    expect(fake.mutations()).toEqual([
-      'adopt:a3-bg.jpg->a3-bg.jpg',
-      'writeManifest',
-      `discard:${adoptedPair.sidecarFileName}`,
-    ]);
+    expect(fake.mutations()).toEqual(['adopt:a3-bg.jpg->a3-bg.jpg', 'writeManifest', `discard:${adoptedPair.sidecarFileName}`]);
     expect(useAnimeCoversStore.getState().status).toBe('loaded');
   });
 

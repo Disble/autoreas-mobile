@@ -37,12 +37,14 @@ export interface CoverStoragePort {
   readonly fileUri: (fileName: string) => string;
 }
 
-/** The covers the native background sync downloaded: read-only listing, plus the only two removals JS may make. */
+/** The covers the native background sync downloaded: read-only listing, plus the only removals JS may make. */
 export interface BackgroundInboxPort {
   readonly list: () => Promise<readonly CoverInboxEntry[]>;
   readonly imageUri: (imageFileName: string) => string;
   readonly adopt: (imageFileName: string, fileName: string) => Promise<boolean>;
   readonly discard: (entry: CoverInboxEntry) => Promise<void>;
+  /** Removes the sidecars whose image is gone; called only after a clean pass. */
+  readonly discardImageless: () => Promise<void>;
 }
 
 /** Where cover images come from: the Bridge. */

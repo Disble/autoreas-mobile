@@ -4,6 +4,7 @@ import {
   coverFileExists,
   deleteCoverFile,
   discardCoverInboxEntry,
+  discardImagelessCoverInboxSidecars,
   getCoverFileUri,
   getCoverInboxImageUri,
   listCoverFileNames,
@@ -41,6 +42,7 @@ export const DEFAULT_ANIME_COVERS_DEPENDENCIES: AnimeCoversDependencies = {
     imageUri: getCoverInboxImageUri,
     adopt: adoptCoverInboxImage,
     discard: discardCoverInboxEntry,
+    discardImageless: discardImagelessCoverInboxSidecars,
   },
   source: bridgeClient,
   config: {

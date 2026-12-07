@@ -281,6 +281,30 @@ export async function listCoverInboxEntries(): Promise<readonly CoverInboxEntry[
   );
 }
 
+/**
+ * Deletes every readable inbox sidecar whose image is gone. Native writes the image first and the
+ * sidecar last, so such a sidecar is never a download in progress: it is what stays behind when its
+ * image was moved or removed without it. Whole pairs and sidecars that cannot be parsed are left alone.
+ */
+export async function discardImagelessCoverInboxSidecars(): Promise<void> {
+  const directory = getCoverInboxDirectory();
+
+  if (!directory.exists) {
+    return;
+  }
+
+  const sidecars = directory.list().filter((entry) => entry.name.toLowerCase().endsWith('.json'));
+  const entries = await Promise.all(
+    sidecars.map((entry) => parseCoverInboxSidecarFile(new File(directory, entry.name))),
+  );
+
+  for (const entry of entries) {
+    if (entry !== null && !new File(directory, entry.imageFileName).exists) {
+      new File(directory, entry.sidecarFileName).delete();
+    }
+  }
+}
+
 /** Resolves the local `file://` URI of one inbox image, without touching disk. */
 export function getCoverInboxImageUri(imageFileName: string): string {
   return new File(getCoverInboxDirectory(), imageFileName).uri;

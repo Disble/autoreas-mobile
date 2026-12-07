@@ -109,6 +109,7 @@ import {
   coverFileExists,
   deleteCoverFile,
   discardCoverInboxEntry,
+  discardImagelessCoverInboxSidecars,
   getCoverFileUri,
   getCoverInboxImageUri,
   listCoverInboxEntries,
@@ -327,6 +328,26 @@ describe('cover-files I/O', () => {
 
       expect(await listCoverInboxEntries()).toEqual([]);
       expect(store.has(`${INBOX}/a_002f1.json`)).toBe(true);
+    });
+
+    it('removes only the sidecars whose image is gone, and keeps whole pairs and unreadable sidecars', async () => {
+      createdDirectories.add(INBOX);
+      store.set(`${INBOX}/a_002f1.json`, { content: JSON.stringify(sidecar) });
+      store.set(`${INBOX}/a_002f1.jpg`, { content: new Uint8Array([1]) });
+      store.set(`${INBOX}/gone.json`, { content: JSON.stringify({ ...sidecar, imageFileName: 'gone.jpg' }) });
+      store.set(`${INBOX}/broken.json`, { content: '{' });
+
+      await discardImagelessCoverInboxSidecars();
+
+      expect([...store.keys()].filter((key) => key.startsWith(`${INBOX}/`)).sort()).toEqual([
+        `${INBOX}/a_002f1.jpg`,
+        `${INBOX}/a_002f1.json`,
+        `${INBOX}/broken.json`,
+      ]);
+    });
+
+    it('removes nothing when there is no inbox directory', async () => {
+      await expect(discardImagelessCoverInboxSidecars()).resolves.toBeUndefined();
     });
 
     it('skips, and never deletes, a sidecar it cannot use', async () => {

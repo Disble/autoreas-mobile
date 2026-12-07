@@ -135,6 +135,9 @@ export function buildFakeDeps(init: FakeDiskInit = {}, overrides: Partial<AnimeC
         log(`discard:${entry.sidecarFileName}`);
         inboxEntries = inboxEntries.filter((candidate) => candidate.sidecarFileName !== entry.sidecarFileName);
       }),
+      discardImageless: jest.fn(async () => {
+        log('discardImageless');
+      }),
     },
     source: {
       getAnimeCover: jest.fn(async () => ({ kind: 'absent' }) as BridgeAnimeCoverResult),
