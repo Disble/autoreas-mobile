@@ -76,16 +76,14 @@ export interface SettlementFacts {
   readonly clean: boolean;
   /** The manifest could not be read, so the pass ran on an empty base. */
   readonly baseFailed: boolean;
-  /** The manifest to persist differs from the one that was read. */
-  readonly manifestChanged: boolean;
-  /** Covers the Bridge answered plus inbox covers adopted: what the pass learned. */
+  /** Real Bridge answers the pass got: image, not_modified, absent or unknown. A 5xx/429 is not one. */
   readonly learned: number;
 }
 
 /** What a finished pass may do, decided from {@link SettlementFacts}. */
 export interface SettlementDecision {
-  readonly publish: boolean;
-  readonly writeManifest: boolean;
+  /** Touch disk and the screen at all: fold the inbox, write the manifest, discard adopted sidecars, publish. */
+  readonly proceed: boolean;
   /** Delete the files the persisted manifest no longer references. Clean pass on a readable base only. */
   readonly deleteOrphans: boolean;
   /** Also discard inbox pairs the app already had a file for. Clean pass only. */
@@ -93,19 +91,16 @@ export interface SettlementDecision {
 }
 
 /**
- * What a finished pass may do. An unreadable manifest is replaced only by a pass that proved itself:
- * a cut-off one leaves disk and screen exactly as they were. A pass that was cut off and learned
- * nothing writes nothing. Only a clean pass on a readable base deletes anything.
+ * What a finished pass may do. A pass that was cut off or got only 5xx/429 answers and learned
+ * nothing touches NOTHING: no inbox image moved, no write, no delete, no publish. An unreadable
+ * manifest is replaced only by a clean pass. Only a clean pass on a readable base deletes anything.
  */
 export function decideSettlement(facts: SettlementFacts): SettlementDecision {
-  if (facts.baseFailed && !facts.clean) {
-    return { publish: false, writeManifest: false, deleteOrphans: false, discardSuperseded: false };
-  }
+  const proceed = facts.clean || (!facts.baseFailed && facts.learned > 0);
 
   return {
-    publish: true,
-    writeManifest: (facts.baseFailed || facts.manifestChanged) && (facts.clean || facts.learned > 0),
-    deleteOrphans: facts.clean && !facts.baseFailed,
-    discardSuperseded: facts.clean,
+    proceed,
+    deleteOrphans: proceed && facts.clean && !facts.baseFailed,
+    discardSuperseded: proceed && facts.clean,
   };
 }

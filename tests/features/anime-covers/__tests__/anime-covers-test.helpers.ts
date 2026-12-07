@@ -175,3 +175,23 @@ export function buildFakeDeps(init: FakeDiskInit = {}, overrides: Partial<AnimeC
 export function imageAnswer(etag: string | null = '"e1"'): BridgeAnimeCoverResult {
   return { kind: 'image', bytes: new Uint8Array([1, 2, 3]), etag };
 }
+
+/** Scripts `getAnimeCover` per anime id; an unscripted anime answers `absent`. */
+export function scriptBridge(
+  fake: ReturnType<typeof buildFakeDeps>,
+  answers: Record<string, BridgeAnimeCoverResult | Error>,
+) {
+  (fake.deps.source.getAnimeCover as jest.Mock).mockImplementation(async (_connection, animeId: string) => {
+    const answer = answers[animeId] ?? ({ kind: 'absent' } as BridgeAnimeCoverResult);
+
+    if (answer instanceof Error) {
+      throw answer;
+    }
+
+    return answer;
+  });
+}
+
+/** An inbox pair the fold adopts as is: fresh and for the anime's current source, so the pass does not ask for it. */
+export const foldable = (animeId: string, extra: Partial<CoverInboxEntry> = {}) =>
+  buildInboxEntry({ animeId, imageFileName: `${animeId}-bg.jpg`, etag: '"bg"', fetchedAt: NOW, sourceKey: `source-${animeId}`, ...extra });

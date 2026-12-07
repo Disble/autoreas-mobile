@@ -1,11 +1,10 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { BridgeUnreachableError } from '../../../../src/infrastructure/api/bridge-client/bridge-client.errors';
-import type { BridgeAnimeCoverResult } from '../../../../src/infrastructure/api';
 import { useAnimeCoversStore } from '../../../../src/features/anime-covers/anime-covers-store.constants';
 import { refreshAnimeCovers } from '../../../../src/features/anime-covers/anime-covers-refresh.helpers';
 import { COVER_REVALIDATE_MS } from '../../../../src/features/anime-covers/anime-covers.constants';
 import { NOW } from './anime-covers-test.constants';
-import { buildEntry, buildFakeDeps, buildInboxEntry, imageAnswer } from './anime-covers-test.helpers';
+import { buildEntry, buildFakeDeps, buildInboxEntry, foldable, imageAnswer, scriptBridge } from './anime-covers-test.helpers';
 
 /** A database handle stand-in; the fake ports never touch it. */
 const rawDb = {} as SQLiteDatabase;
@@ -13,22 +12,6 @@ const rawDb = {} as SQLiteDatabase;
 const MANIFEST = (entries: Record<string, ReturnType<typeof buildEntry>>) => ({ version: 1 as const, entries });
 /** An error the Bridge client classifies as unreachable. */
 const unreachable = () => new BridgeUnreachableError('http://bridge', new Error('down'));
-
-/** Scripts `getAnimeCover` per anime id; an unscripted anime answers `absent`. */
-function scriptBridge(
-  fake: ReturnType<typeof buildFakeDeps>,
-  answers: Record<string, BridgeAnimeCoverResult | Error>,
-) {
-  (fake.deps.source.getAnimeCover as jest.Mock).mockImplementation(async (_connection, animeId: string) => {
-    const answer = answers[animeId] ?? ({ kind: 'absent' } as BridgeAnimeCoverResult);
-
-    if (answer instanceof Error) {
-      throw answer;
-    }
-
-    return answer;
-  });
-}
 
 describe('refreshAnimeCovers', () => {
   beforeEach(() => {
@@ -58,7 +41,7 @@ describe('refreshAnimeCovers', () => {
     expect(Object.keys(fake.writtenManifests[0].entries)).toEqual(['a1']);
     expect(useAnimeCoversStore.getState()).toEqual({
       status: 'loaded',
-      coverUriByAnimeId: { a1: 'file:///covers/a1-n.jpg' },
+      coverUriByAnimeId: { a1: 'file:///covers/a1-n.jpg', a2: 'file:///covers-inbox/a2-bg.jpg' },
     });
   });
 
@@ -309,17 +292,142 @@ describe('refreshAnimeCovers', () => {
     expect(clean.callLog).toContain(`discard:${pair.sidecarFileName}`);
   });
 
-  it('discards the pair of an inbox image that is already gone, since nothing can be adopted from it', async () => {
-    const pair = buildInboxEntry({ animeId: 'a1' });
-    const fake = buildFakeDeps({ manifest: MANIFEST({}), inbox: [pair], inboxImages: [], active: ['a1'] });
-
-    scriptBridge(fake, { a1: { kind: 'absent' } });
-    (fake.deps.source.getAnimeCover as jest.Mock).mockRejectedValueOnce(unreachable());
+  it('skips an inbox pair whose image is gone: keeps its previous entry, is not discarded, is recorded; the others carry on', async () => {
+    const previous = buildEntry({ status: 'absent', nextAttemptAt: NOW + 1000, sourceKey: 'source-a1' });
+    const gone = foldable('a1');
+    const kept = foldable('a2');
+    const fake = buildFakeDeps({
+      manifest: MANIFEST({ a1: previous }),
+      inbox: [gone, kept],
+      inboxImages: ['a2-bg.jpg'],
+      active: ['a1', 'a2'],
+    });
 
     await refreshAnimeCovers(rawDb, {}, fake.deps);
 
+    expect(fake.mutations()).toEqual([
+      'adopt:a1-bg.jpg->a1-bg.jpg',
+      'adopt:a2-bg.jpg->a2-bg.jpg',
+      'writeManifest',
+      `discard:${kept.sidecarFileName}`,
+    ]);
+    expect(fake.writtenManifests[0].entries.a1).toEqual(previous);
+    expect(fake.writtenManifests[0].entries.a2).toMatchObject({ fileName: 'a2-bg.jpg' });
+    expect(fake.failures).toEqual([{ stage: 'refresh', source: 'inbox', reason: 'inbox_image_missing' }]);
+  });
+
+  it('moves no inbox image for an anime the pass answered, and discards that pair after a clean pass', async () => {
+    const pair = foldable('a1', { sourceKey: 'old-source' });
+    const fake = buildFakeDeps({ manifest: MANIFEST({}), inbox: [pair], active: ['a1'] });
+
+    scriptBridge(fake, { a1: imageAnswer('"n"') });
+
+    await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(fake.callLog.filter((call) => call.startsWith('adopt:'))).toEqual([]);
+    expect(fake.writtenManifests[0].entries.a1).toMatchObject({ fileName: 'a1-n.jpg' });
     expect(fake.callLog).toContain(`discard:${pair.sidecarFileName}`);
-    expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual({});
+  });
+
+  it('does not stop at an adopt that throws: the other pair is adopted and the error is recorded', async () => {
+    const bad = foldable('a1');
+    const good = foldable('a2');
+    const fake = buildFakeDeps({ manifest: MANIFEST({}), inbox: [bad, good], active: ['a1', 'a2'] });
+    const error = new Error('EIO');
+    const adopt = fake.deps.inbox.adopt as jest.Mock;
+    const realAdopt = adopt.getMockImplementation()!;
+
+    adopt.mockImplementation(async (image: string, file: string) => (image === 'a1-bg.jpg' ? Promise.reject(error) : realAdopt(image, file)));
+
+    await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(Object.keys(fake.writtenManifests[0].entries)).toEqual(['a2']);
+    expect(fake.callLog).toContain(`discard:${good.sidecarFileName}`);
+    expect(fake.callLog).not.toContain(`discard:${bad.sidecarFileName}`);
+    expect(fake.failures).toEqual([{ stage: 'refresh', source: 'inbox', reason: 'inbox_adopt_failed', error }]);
+  });
+
+  it('keeps an inbox cover that was not folded on screen after a refresh publishes', async () => {
+    const pair = buildInboxEntry({ animeId: 'a2', imageFileName: 'a2-bg.jpg' });
+    const fake = buildFakeDeps({
+      manifest: { kind: 'failed', reason: 'invalid_json', error: new Error('bad') },
+      inbox: [pair],
+      active: ['a1'],
+    });
+
+    scriptBridge(fake, { a1: imageAnswer('"n"') });
+
+    await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual({
+      a1: 'file:///covers/a1-n.jpg',
+      a2: 'file:///covers-inbox/a2-bg.jpg',
+    });
+  });
+
+  it('moves, writes and discards nothing for an inbox cover when every cover call is unreachable, and keeps it on screen', async () => {
+    const pair = buildInboxEntry({ animeId: 'a1' });
+    const fake = buildFakeDeps({ manifest: MANIFEST({}), inbox: [pair], active: ['a1'] });
+
+    useAnimeCoversStore.setState({ status: 'loaded', coverUriByAnimeId: { a1: 'file:///covers-inbox/a1-bg.jpg' } });
+    (fake.deps.source.getAnimeCover as jest.Mock).mockRejectedValue(unreachable());
+
+    await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(fake.mutations()).toEqual([]);
+    expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual({ a1: 'file:///covers-inbox/a1-bg.jpg' });
+  });
+
+  it('leaves the screen as it was when the manifest reads missing at refresh time and the Bridge is down', async () => {
+    const fake = buildFakeDeps({ manifest: MANIFEST({}), active: ['a1'] });
+
+    useAnimeCoversStore.setState({ status: 'loaded', coverUriByAnimeId: { a1: 'file:///covers/a1.jpg' } });
+    (fake.deps.storage.readManifest as jest.Mock).mockResolvedValue({ kind: 'missing' });
+    (fake.deps.source.getAnimeCover as jest.Mock).mockRejectedValue(unreachable());
+
+    await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(fake.mutations()).toEqual([]);
+    expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual({ a1: 'file:///covers/a1.jpg' });
+  });
+
+  it('moves nothing and keeps both inbox covers on screen when the Bridge is down and the second adopt would throw', async () => {
+    const first = buildInboxEntry({ animeId: 'a1', imageFileName: 'a1-bg.jpg' });
+    const second = buildInboxEntry({ animeId: 'a2', imageFileName: 'a2-bg.jpg' });
+    const fake = buildFakeDeps({ manifest: MANIFEST({}), inbox: [first, second], active: ['a1', 'a2'] });
+    const shown = { a1: 'file:///covers-inbox/a1-bg.jpg', a2: 'file:///covers-inbox/a2-bg.jpg' };
+
+    useAnimeCoversStore.setState({ status: 'loaded', coverUriByAnimeId: shown });
+    (fake.deps.inbox.adopt as jest.Mock).mockRejectedValue(new Error('EIO'));
+    (fake.deps.source.getAnimeCover as jest.Mock).mockRejectedValue(unreachable());
+
+    await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(fake.mutations()).toEqual([]);
+    expect(useAnimeCoversStore.getState().coverUriByAnimeId).toEqual(shown);
+  });
+
+  it('after a pass cut off following one real answer: folds and writes, deletes nothing, discards only adopted pairs', async () => {
+    const adoptedPair = foldable('a3');
+    const supersededPair = buildInboxEntry({ animeId: 'a1', imageFileName: 'a1-old.jpg', sidecarFileName: 'a1-old.json' });
+    const fake = buildFakeDeps({
+      manifest: MANIFEST({ a1: buildEntry({ fileName: 'a1.jpg', sourceKey: 'source-a1', nextAttemptAt: NOW + 1000 }), gone: buildEntry({ fileName: 'g.jpg' }) }),
+      files: ['a1.jpg', 'g.jpg', 'stray.jpg'],
+      inbox: [adoptedPair, supersededPair],
+      active: ['a1', 'a2', 'a3', 'a4'],
+    });
+
+    scriptBridge(fake, { a2: { kind: 'absent' }, a4: unreachable() });
+
+    const summary = await refreshAnimeCovers(rawDb, {}, fake.deps);
+
+    expect(summary.outcome).toBe('incomplete');
+    expect(fake.mutations()).toEqual([
+      'adopt:a3-bg.jpg->a3-bg.jpg',
+      'writeManifest',
+      `discard:${adoptedPair.sidecarFileName}`,
+    ]);
+    expect(useAnimeCoversStore.getState().status).toBe('loaded');
   });
 
   it('removes a cover from the screen only because a Bridge answer cleared its file', async () => {
@@ -338,6 +446,7 @@ describe('refreshAnimeCovers', () => {
   });
 
   it('deletes nothing when the active list is empty, since an empty list is not proof that covers are orphaned', async () => {
+    useAnimeCoversStore.setState({ status: 'loaded', coverUriByAnimeId: { a1: 'file:///covers/a1.jpg' } });
     const fake = buildFakeDeps({
       manifest: MANIFEST({ a1: buildEntry({ fileName: 'a1.jpg', nextAttemptAt: NOW + 1000 }) }),
       files: ['a1.jpg', 'stray.jpg'],

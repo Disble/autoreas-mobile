@@ -329,37 +329,39 @@ describe('what a pass may persist and delete', () => {
     expect(shouldStopCoverPass({ kind: 'absent' })).toBe(false);
   });
 
-  it('lets a clean pass on a readable base write, delete orphans and discard superseded inbox pairs', () => {
-    expect(decideSettlement({ clean: true, baseFailed: false, manifestChanged: true, learned: 2 })).toEqual({
-      publish: true,
-      writeManifest: true,
+  it('lets a clean pass on a readable base fold, delete orphans and discard superseded inbox pairs, even with nothing learned', () => {
+    expect(decideSettlement({ clean: true, baseFailed: false, learned: 2 })).toEqual({
+      proceed: true,
       deleteOrphans: true,
       discardSuperseded: true,
     });
+    expect(decideSettlement({ clean: true, baseFailed: false, learned: 0 }).proceed).toBe(true);
   });
 
-  it('never deletes after a pass that was not clean, and writes only when it learned something', () => {
-    expect(decideSettlement({ clean: false, baseFailed: false, manifestChanged: true, learned: 1 })).toMatchObject({
-      writeManifest: true,
+  it('lets a cut-off pass that learned something proceed but never delete or discard superseded pairs', () => {
+    expect(decideSettlement({ clean: false, baseFailed: false, learned: 1 })).toEqual({
+      proceed: true,
       deleteOrphans: false,
       discardSuperseded: false,
     });
-    expect(decideSettlement({ clean: false, baseFailed: false, manifestChanged: true, learned: 0 })).toMatchObject({
-      writeManifest: false,
+  });
+
+  it('touches nothing after a pass that learned nothing', () => {
+    expect(decideSettlement({ clean: false, baseFailed: false, learned: 0 })).toEqual({
+      proceed: false,
       deleteOrphans: false,
+      discardSuperseded: false,
     });
   });
 
-  it('rebuilds an unreadable manifest after a clean pass without deleting, and touches nothing otherwise', () => {
-    expect(decideSettlement({ clean: true, baseFailed: true, manifestChanged: false, learned: 0 })).toEqual({
-      publish: true,
-      writeManifest: true,
+  it('rebuilds an unreadable manifest only after a clean pass, without deleting, and touches nothing otherwise', () => {
+    expect(decideSettlement({ clean: true, baseFailed: true, learned: 0 })).toEqual({
+      proceed: true,
       deleteOrphans: false,
       discardSuperseded: true,
     });
-    expect(decideSettlement({ clean: false, baseFailed: true, manifestChanged: true, learned: 3 })).toEqual({
-      publish: false,
-      writeManifest: false,
+    expect(decideSettlement({ clean: false, baseFailed: true, learned: 3 })).toEqual({
+      proceed: false,
       deleteOrphans: false,
       discardSuperseded: false,
     });

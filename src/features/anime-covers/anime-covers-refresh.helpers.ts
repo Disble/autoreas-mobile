@@ -4,6 +4,7 @@ import { runWithConcurrency } from '../../infrastructure/async/run-with-concurre
 import { buildCoverFileName } from '../../infrastructure/cover-files/cover-files.helpers';
 import type { CoverManifest, CoverManifestEntry } from '../../infrastructure/cover-files';
 import { resolveCoverEntry } from './anime-covers-entry.helpers';
+import { adoptPlannedCovers } from './anime-covers-adopt.helpers';
 import { planCoverInboxFold } from './anime-covers-fold.helpers';
 import { getInFlightRefresh, runAnimeCoversExclusive, trackInFlightRefresh } from './anime-covers-lock.helpers';
 import { publishAnimeCovers } from './anime-covers-publish.helpers';
@@ -25,7 +26,7 @@ import type {
   AnimeCoversRefreshSummary,
   CoverActiveAnimeSource,
   CoverPassEnd,
-  InboxFoldResult,
+  PlannedInboxFold,
 } from './anime-covers.types';
 
 /** Running per-kind counters of one pass. */
@@ -37,32 +38,28 @@ function buildEmptySummary(outcome: AnimeCoversRefreshSummary['outcome']): Anime
 }
 
 /**
- * Folds the inbox into `entries` (mutating it): moves each adopted image into `covers/` and adds its
- * manifest entry. Never throws; an unreadable or failing inbox only means nothing is folded this time.
+ * Reads the inbox and, unless the base manifest is unreadable, plans in memory which covers would be
+ * folded, adding their entries to `entries` so those animes are not asked for. Nothing is moved: the
+ * images only move at settle time, once the pass has proved something. Never throws; an unreadable
+ * inbox only means nothing is planned or shown from it this time.
  */
-async function foldInbox(
+async function planInboxFold(
   deps: AnimeCoversDependencies,
   entries: Record<string, CoverManifestEntry>,
-): Promise<InboxFoldResult> {
+  baseFailed: boolean,
+): Promise<PlannedInboxFold> {
   try {
-    const plan = planCoverInboxFold(entries, await deps.inbox.list());
-    const moved = await Promise.all(
-      plan.adopt.map((adoption) => deps.inbox.adopt(adoption.inboxEntry.imageFileName, adoption.fileName)),
-    );
-    const adopted = plan.adopt.filter((_, index) => moved[index]);
-    const unusable = plan.adopt.filter((_, index) => !moved[index]).map((adoption) => adoption.inboxEntry);
+    const listed = await deps.inbox.list();
+    const plan = baseFailed ? NO_INBOX_FOLD.plan : planCoverInboxFold(entries, listed);
 
-    for (const adoption of adopted) {
+    for (const adoption of plan.adopt) {
       entries[adoption.inboxEntry.animeId] = adoption.manifestEntry;
     }
 
-    return {
-      discardAfterWrite: [...adopted.map((adoption) => adoption.inboxEntry), ...unusable],
-      discardAfterCleanPass: plan.superseded,
-      adoptedCount: adopted.length,
-    };
+    return { plan, listed };
   } catch (error) {
-    deps.failures.record({ stage: 'refresh', source: 'inbox', reason: 'inbox_fold_failed', error });
+    deps.failures.record({ stage: 'refresh', source: 'inbox', reason: 'inbox_unreadable', error });
+
     return NO_INBOX_FOLD;
   }
 }
@@ -153,9 +150,9 @@ function buildWorker(
   };
 }
 
-/** Counts every cover the Bridge answered for in this pass. */
+/** Counts the real Bridge answers of this pass: image, not_modified, absent, unknown. A 5xx/429 is not one. */
 function countAnswers(counters: PassCounters): number {
-  return counters.fetched + counters.notModified + counters.absent + counters.unknown + counters.transient;
+  return counters.fetched + counters.notModified + counters.absent + counters.unknown;
 }
 
 /**
@@ -192,45 +189,43 @@ async function runPass(
 /** What `settleRefresh` needs to know about the pass that just ended. */
 interface RefreshSettlement {
   readonly baseManifest: CoverManifest;
-  readonly entries: Readonly<Record<string, CoverManifestEntry>>;
+  readonly entries: Record<string, CoverManifestEntry>;
+  readonly entriesBeforePlan: Readonly<Record<string, CoverManifestEntry>>;
   readonly activeAnimeIds: readonly string[];
   readonly counters: PassCounters;
   readonly stopped: boolean;
-  readonly fold: InboxFoldResult;
+  readonly inboxFold: PlannedInboxFold;
   /** The manifest could not be read: the pass ran on an empty base and may only rebuild, never clean up. */
   readonly baseFailed: boolean;
 }
 
 /**
- * Persists, cleans up and publishes the outcome of one pass, only as far as it proved. Order is the
- * safety: manifest first, then deletions, so a crash in between leaves an extra file, never a
- * manifest pointing at a deleted one. Resolves with the summary's outcome.
+ * Persists, cleans up and publishes the outcome of one pass, only as far as it proved (see
+ * `decideSettlement`). Order is the safety: images move in, then the manifest is written, then
+ * deletions and sidecar discards, so a crash in between leaves an extra file, never a manifest
+ * pointing at a missing one. Resolves with the summary's outcome.
  */
 async function settleRefresh(
   deps: AnimeCoversDependencies,
   settlement: RefreshSettlement,
 ): Promise<AnimeCoversRefreshSummary['outcome']> {
-  const { counters, fold, baseFailed } = settlement;
+  const { counters, baseFailed, inboxFold } = settlement;
   const passEnd: CoverPassEnd = { stopped: settlement.stopped, transient: counters.transient };
   const clean = isCleanPass(passEnd, settlement.activeAnimeIds.length);
+  const decision = decideSettlement({ clean, baseFailed, learned: countAnswers(counters) });
+
+  if (!decision.proceed) {
+    return 'incomplete';
+  }
+
+  const folded = await adoptPlannedCovers(deps, inboxFold.plan, settlement.entries, settlement.entriesBeforePlan);
   const { manifest, prunedFileNames } = planManifestToPersist(
     settlement.entries,
     settlement.activeAnimeIds,
     passEnd,
   );
 
-  const decision = decideSettlement({
-    clean,
-    baseFailed,
-    manifestChanged: JSON.stringify(manifest) !== JSON.stringify(settlement.baseManifest),
-    learned: countAnswers(counters) + fold.adoptedCount,
-  });
-
-  if (!decision.publish) {
-    return 'incomplete';
-  }
-
-  if (decision.writeManifest) {
+  if (baseFailed || JSON.stringify(manifest) !== JSON.stringify(settlement.baseManifest)) {
     await deps.storage.writeManifest(manifest);
   }
 
@@ -240,18 +235,18 @@ async function settleRefresh(
     await Promise.all(orphans.map((fileName) => deps.storage.deleteFile(fileName)));
   }
 
-  const toDiscard = decision.discardSuperseded
-    ? [...fold.discardAfterWrite, ...fold.discardAfterCleanPass]
-    : fold.discardAfterWrite;
+  const toDiscard = decision.discardSuperseded ? [...folded.adopted, ...folded.superseded] : folded.adopted;
 
   await Promise.all(toDiscard.map((entry) => deps.inbox.discard(entry)));
+
+  const discarded = new Set(toDiscard.map((entry) => entry.sidecarFileName));
 
   publishAnimeCovers({
     status: 'loaded',
     coverUriByAnimeId: buildShownCovers({
       entries: manifest.entries,
       existingFileNames: await findExistingFileNames(deps.storage, manifest.entries),
-      inboxEntries: [],
+      inboxEntries: inboxFold.listed.filter((entry) => !discarded.has(entry.sidecarFileName)),
       storageUri: deps.storage.fileUri,
       inboxUri: deps.inbox.imageUri,
     }),
@@ -299,17 +294,19 @@ async function runRefresh(
     deps.config.readActiveAnimeCoverSources(rawDb),
   ]);
   const entries = dropMissingFiles(baseManifest.entries, existingFileNames);
-  const fold = baseFailed ? NO_INBOX_FOLD : await foldInbox(deps, entries);
+  const entriesBeforePlan = { ...entries };
+  const inboxFold = await planInboxFold(deps, entries, baseFailed);
   const connection: BridgeConnection = { ip: config.ip, port: config.port, token: config.token };
   const counters: PassCounters = { fetched: 0, notModified: 0, absent: 0, unknown: 0, transient: 0 };
   const stopped = await runPass(deps, connection, activeSources, entries, counters, force);
   const outcome = await settleRefresh(deps, {
     baseManifest,
     entries,
+    entriesBeforePlan,
     activeAnimeIds: activeSources.map((source) => source.animeId),
     counters,
     stopped,
-    fold,
+    inboxFold,
     baseFailed,
   });
 
@@ -318,15 +315,17 @@ async function runRefresh(
 
 /**
  * The refresh use case, the ONLY writer of `covers/`. Its caller guarantees the Bridge was just
- * reached. It reads the manifest as the base of its write, folds the native inbox in, asks the
- * Bridge for the due covers with bounded concurrency, and settles by what the pass proved:
+ * reached. It reads the manifest as the base of its write, plans the native inbox fold in memory,
+ * asks the Bridge for the due covers with bounded concurrency, and only then settles by what the pass
+ * proved. Until then it touches neither disk nor screen:
  *
- * - a pass that ran to the end with no stop and no 5xx/429 answer drops inactive animes, writes the
- *   manifest, THEN deletes the files it no longer references and the folded inbox pairs;
- * - any other pass writes what was answered and folded and deletes nothing from `covers/`;
- * - a manifest that cannot be read is recorded and the pass continues on an EMPTY base: if it then
- *   runs clean, the manifest is rebuilt and published but no file is deleted; otherwise nothing is
- *   written, deleted or published. The inbox is not folded in that case.
+ * - clean pass (no stop, no 5xx/429; zero requests counts): folds the inbox, writes the manifest,
+ *   deletes the files it no longer references and the folded pairs, publishes;
+ * - cut off but learned something: folds, writes, deletes nothing from `covers/`, discards only
+ *   adopted pairs, publishes;
+ * - learned nothing (stopped first, or only 5xx/429): nothing at all, the screen keeps what it showed;
+ * - an unreadable manifest is recorded and the pass runs on an EMPTY base: only a clean pass rebuilds
+ *   and publishes it, without deleting anything and without folding the inbox.
  *
  * `force` revalidates every active cover (manual refresh). Never rejects. Serialized with load.
  * An UNFORCED call returns the tracked pass when one is running or queued; a FORCED call always

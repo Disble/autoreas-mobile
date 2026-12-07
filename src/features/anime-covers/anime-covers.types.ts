@@ -161,11 +161,16 @@ export interface BridgeContactDecision {
   readonly refresh: boolean;
 }
 
-/** What folding the inbox decided to discard, split by when discarding is safe. */
-export interface InboxFoldResult {
-  /** Adopted into `covers/`, or unusable: discard right after the manifest is written. */
-  readonly discardAfterWrite: readonly CoverInboxEntry[];
-  /** The app already had a file: discard only after a pass the Bridge answered to the end. */
-  readonly discardAfterCleanPass: readonly CoverInboxEntry[];
-  readonly adoptedCount: number;
+/** The inbox as read for one refresh: every pair listed, and what folding it would do (decided in memory, nothing moved yet). */
+export interface PlannedInboxFold {
+  readonly plan: CoverInboxFoldPlan;
+  readonly listed: readonly CoverInboxEntry[];
+}
+
+/** What moving the planned inbox images at settle time achieved. */
+export interface AdoptedInboxFold {
+  /** Images moved into `covers/`: their sidecars are discarded after the manifest write. */
+  readonly adopted: readonly CoverInboxEntry[];
+  /** Pairs a pass answer replaced, or the plan called superseded: discarded only after a clean pass. */
+  readonly superseded: readonly CoverInboxEntry[];
 }

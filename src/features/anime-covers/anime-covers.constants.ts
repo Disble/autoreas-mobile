@@ -1,4 +1,4 @@
-import type { InboxFoldResult } from './anime-covers.types';
+import type { PlannedInboxFold } from './anime-covers.types';
 
 /** Revalidation horizon after a conclusive image, not-modified or absent answer (1 day). */
 export const COVER_REVALIDATE_MS = 24 * 60 * 60 * 1000;
@@ -21,5 +21,5 @@ export const ANIME_COVERS_LOG_PREFIX = '[anime-covers]';
 /** How long a manual sync's request to force the next refresh stays valid (2 minutes). A manual sync that never reached the Bridge must not force a later, unrelated refresh. */
 export const FORCED_REFRESH_WINDOW_MS = 2 * 60 * 1000;
 
-/** Nothing folded: used when the base manifest is unreadable, so no inbox image is moved into a manifest-less `covers/`. */
-export const NO_INBOX_FOLD: InboxFoldResult = { discardAfterWrite: [], discardAfterCleanPass: [], adoptedCount: 0 };
+/** Nothing planned: the inbox is empty or could not be read, or no inbox image may be folded this pass. */
+export const NO_INBOX_FOLD: PlannedInboxFold = { plan: { adopt: [], superseded: [] }, listed: [] };

@@ -58,6 +58,7 @@ const CORE_FILES = [
 /** IMPORTANT-tier files: user-visible sync features and orchestration with real branching. */
 const IMPORTANT_FILES = [
   // src/features/anime-covers/** -- the cover load, refresh and their rules (ADR 010).
+  'src/features/anime-covers/anime-covers-adopt.helpers.ts',
   'src/features/anime-covers/anime-covers-entry.helpers.ts',
   'src/features/anime-covers/anime-covers-fold.helpers.ts',
   'src/features/anime-covers/anime-covers-load.helpers.ts',

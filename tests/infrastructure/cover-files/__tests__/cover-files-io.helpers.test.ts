@@ -321,9 +321,18 @@ describe('cover-files I/O', () => {
       ]);
     });
 
+    it('skips, and never deletes, a sidecar whose image is gone', async () => {
+      createdDirectories.add(INBOX);
+      store.set(`${INBOX}/a_002f1.json`, { content: JSON.stringify(sidecar) });
+
+      expect(await listCoverInboxEntries()).toEqual([]);
+      expect(store.has(`${INBOX}/a_002f1.json`)).toBe(true);
+    });
+
     it('skips, and never deletes, a sidecar it cannot use', async () => {
       createdDirectories.add(INBOX);
       store.set(`${INBOX}/a_002f1.json`, { content: JSON.stringify(sidecar) });
+      store.set(`${INBOX}/a_002f1.jpg`, { content: new Uint8Array([1]) });
       store.set(`${INBOX}/broken.json`, { content: '{' });
       store.set(`${INBOX}/old.json`, { content: JSON.stringify({ ...sidecar, version: 2 }) });
 

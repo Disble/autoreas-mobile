@@ -261,7 +261,7 @@ async function parseCoverInboxSidecarFile(sidecar: File): Promise<CoverInboxEntr
 /**
  * Lists every complete pair the native background sync left in the inbox, strictly read-only. Only sidecars
  * count: native writes the image first and the sidecar last, so a sidecar means its image is whole.
- * A sidecar that cannot be read or parsed is skipped and left where it is. This is what showing
+ * A sidecar that cannot be read or parsed, or whose image is gone, is skipped and left where it is. This is what showing
  * covers uses, because showing must never change what is on disk.
  */
 export async function listCoverInboxEntries(): Promise<readonly CoverInboxEntry[]> {
@@ -276,7 +276,9 @@ export async function listCoverInboxEntries(): Promise<readonly CoverInboxEntry[
     sidecars.map((entry) => parseCoverInboxSidecarFile(new File(directory, entry.name))),
   );
 
-  return entries.filter((entry): entry is CoverInboxEntry => entry !== null);
+  return entries.filter(
+    (entry): entry is CoverInboxEntry => entry !== null && new File(directory, entry.imageFileName).exists,
+  );
 }
 
 /** Resolves the local `file://` URI of one inbox image, without touching disk. */
