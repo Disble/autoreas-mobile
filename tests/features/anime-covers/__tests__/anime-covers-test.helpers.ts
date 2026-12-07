@@ -1,3 +1,4 @@
+import { BridgeUnreachableError } from '../../../../src/infrastructure/api/bridge-client/bridge-client.errors';
 import type { BridgeAnimeCoverResult } from '../../../../src/infrastructure/api';
 import type {
   CoverInboxEntry,
@@ -195,3 +196,8 @@ export function scriptBridge(
 /** An inbox pair the fold adopts as is: fresh and for the anime's current source, so the pass does not ask for it. */
 export const foldable = (animeId: string, extra: Partial<CoverInboxEntry> = {}) =>
   buildInboxEntry({ animeId, imageFileName: `${animeId}-bg.jpg`, etag: '"bg"', fetchedAt: NOW, sourceKey: `source-${animeId}`, ...extra });
+
+/** Wraps entries into a v1 manifest. */
+export const MANIFEST = (entries: Record<string, ReturnType<typeof buildEntry>>) => ({ version: 1 as const, entries });
+/** An error the Bridge client classifies as unreachable. */
+export const unreachable = () => new BridgeUnreachableError('http://bridge', new Error('down'));

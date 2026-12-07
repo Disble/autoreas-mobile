@@ -3,8 +3,9 @@ import type { AdoptedInboxFold, AnimeCoversDependencies, CoverInboxFoldPlan } fr
 
 /**
  * Moves the planned inbox images into `covers/` at settle time and fixes `entries` (mutating it) to
- * match what really happened. A pair whose pass answer replaced its entry is superseded and moved
- * nowhere. A pair whose move throws or returns false is skipped: its entry goes back to what it was
+ * match what really happened. A pair whose final entry no longer names the planned file (a new image
+ * was downloaded, or the answer cleared it) is superseded and moved nowhere; an answer that kept the
+ * planned file name (not_modified, transient, unknown) still has its image moved. A pair whose move throws or returns false is skipped: its entry goes back to what it was
  * before the plan, it is not discarded, the problem is recorded, and the rest carry on.
  */
 export async function adoptPlannedCovers(
@@ -17,7 +18,7 @@ export async function adoptPlannedCovers(
   const pending: typeof plan.adopt[number][] = [];
 
   for (const adoption of plan.adopt) {
-    if (entries[adoption.inboxEntry.animeId] === adoption.manifestEntry) {
+    if (entries[adoption.inboxEntry.animeId]?.fileName === adoption.fileName) {
       pending.push(adoption);
     } else {
       superseded.push(adoption.inboxEntry);
