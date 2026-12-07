@@ -16,6 +16,21 @@ minimum Bridge version says so explicitly under its heading.
 
 ## [Unreleased]
 
+## [2.8.2] — 2026-12-06
+
+Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.
+
+### Fixed
+
+- Las portadas ya no desaparecen mientras Bridge está desconectado. Sin respuesta de Bridge la app solo muestra las portadas guardadas: no modifica ni borra nada.
+- Si la lista de portadas guardada en la tablet se daña, la app la reconstruye en la siguiente conexión con Bridge sin borrar ninguna imagen. Antes, todas las tarjetas quedaban sin portada.
+- Al volver a la app desde segundo plano ya no se vuelven a leer las portadas; se leen una sola vez al abrirla.
+- Un anime que llegó con la app en segundo plano conserva su portada cuando Bridge responde que no cambió.
+
+### Internal
+
+- Las portadas pasan a ser una función propia con un único responsable (ADR 010) y se elimina por completo la implementación anterior.
+
 ## [2.8.1] — 2026-11-14
 
 Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.
