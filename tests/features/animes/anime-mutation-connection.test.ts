@@ -40,16 +40,6 @@ jest.mock('../../../src/features/sync/sync-runtime-status.helpers', () => ({
   recordSyncAttemptSucceeded: jest.fn(),
 }));
 
-// Two cases below call `runCoordinatedForegroundSyncCycle` with `source: 'manual'`, which now also
-// starts a (non-awaited) cover sweep -- see `tests/features/sync/__tests__/sync-facade.helpers.test.ts`
-// for that behavior's own coverage. Mocked here purely so this file's fake `rawDb` never reaches the
-// real `DEFAULT_COVER_SWEEP_DEPENDENCIES` in the background.
-jest.mock('../../../src/features/sync/cover-sweep/cover-sweep.helpers', () => ({
-  runCoverSweep: jest.fn().mockResolvedValue({
-    fetched: 0, notModified: 0, absent: 0, unknown: 0, transient: 0, stopped: false,
-  }),
-}));
-
 /** The transaction connection the mutation receives: the read resolves one row, writes are recorded. */
 type FakeTransactionConnection = {
   readonly databasePath: string;

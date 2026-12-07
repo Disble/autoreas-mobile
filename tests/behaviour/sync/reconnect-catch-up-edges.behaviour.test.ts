@@ -1,6 +1,5 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { getSyncConnectionSnapshot } from '../../../src/features/sync/sync-connection-store/sync-connection-store.helpers';
-import * as coverSweep from '../../../src/features/sync/cover-sweep/cover-sweep.helpers';
 import { resetSyncConnectionStore } from '../../../src/features/sync/sync-connection-store';
 import { dispatchForegroundSyncFlush } from '../../../src/features/sync/sync-facade.helpers';
 import {
@@ -23,12 +22,6 @@ jest.mock('../../../src/infrastructure/db/native-runtime/native-runtime.helpers'
   getOpenDatabaseSync: () => () => undefined,
   useOptionalSQLiteContext: () => null,
   useOptionalLiveQuery: (_query: unknown, fallback: unknown) => ({ data: fallback }),
-}));
-
-// Fire-and-forget image work, not an outbound kind: stubbed so the response queue is about the sends.
-jest.mock('../../../src/features/sync/cover-sweep/cover-sweep.helpers', () => ({
-  runCoverSweep: jest.fn().mockResolvedValue(undefined),
-  hydrateCoverUris: jest.fn().mockResolvedValue(undefined),
 }));
 
 /** The cursor the paired database starts from. */
@@ -95,7 +88,6 @@ describe('reconnect catch-up edges (ADR 009 R-7, T12 verifier probes)', () => {
     now = START_AT;
     jest.spyOn(Date, 'now').mockImplementation(() => now);
     jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    (coverSweep.runCoverSweep as jest.Mock).mockClear();
     registerSyncFlushDispatcher(dispatchForegroundSyncFlush);
   });
 
@@ -235,8 +227,6 @@ describe('reconnect catch-up edges (ADR 009 R-7, T12 verifier probes)', () => {
       'POST /api/sync/reconcile',
       'GET /api/animes',
     ]);
-    // bootstrap + 2 reconnect runs (persisted as ws_sync_required, a sweep source) + 2 more.
-    expect(coverSweep.runCoverSweep).toHaveBeenCalledTimes(5);
   });
 
   it('P3e an edit whose send failed stays pending, so the heal after the failure skips its anime', async () => {
@@ -263,17 +253,16 @@ describe('reconnect catch-up edges (ADR 009 R-7, T12 verifier probes)', () => {
     await requestFlush(adapter, 'bootstrap').catch(() => undefined);
 
     expect(sentPaths(fakeBridge)).toEqual(['POST /api/sync/reconcile', 'GET /api/animes']);
-    expect(warn).toHaveBeenCalledWith('[useForegroundResync] Resync failed', expect.anything());
+    expect(warn).toHaveBeenCalledWith('[snapshotHeal] Resync failed', expect.anything());
   });
 
-  it('D-healthy mount matches baseline: same requests (modulo order), drift healed, one sweep', async () => {
+  it('D-healthy mount matches baseline: same requests (modulo order), drift healed', async () => {
     const adapter = await openRepairedDatabase();
     fakeBridge.queueResponse(EMPTY_RECONCILE);
     fakeBridge.queueResponse(DRIFTED_SNAPSHOT);
     await expect(requestFlush(adapter, 'bootstrap')).resolves.toBe(0);
     expect(sentPaths(fakeBridge).sort()).toEqual(['GET /api/animes', 'POST /api/sync/reconcile']);
     expect(await readAnime(adapter)).toEqual({ nombre: 'Bridge Name', nrocapvisto: 4, bridge_modified_at: 9 });
-    expect(coverSweep.runCoverSweep).toHaveBeenCalledTimes(1);
     expect(getSyncConnectionSnapshot()).toEqual(expect.objectContaining({ kind: 'online', message: null }));
   });
 

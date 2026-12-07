@@ -2,14 +2,11 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { inArray } from 'drizzle-orm';
 import { createDrizzleDb } from '../../infrastructure/db/client/client.helpers';
 import { operationLog, syncRuntimeStatus } from '../../infrastructure/db/schema';
-import { COVER_SWEEP_TRIGGER_SOURCES } from './cover-sweep/cover-sweep.constants';
-import { runCoverSweep } from './cover-sweep/cover-sweep.helpers';
 import { syncPendingOperations } from './reconcile.helpers';
 import { PENDING_OPERATIONS_LIVE_QUERY_LIMIT } from './reconcile.constants';
 import { createRequestIdSequence } from './request-id.helpers';
 import type { RequestIdSequence } from './request-id.types';
 import { healSnapshotOnDemand } from './snapshot-heal.helpers';
-import type { SnapshotHealDemand } from './snapshot-heal.types';
 import { recordForegroundSyncAttempt } from './sync-attempt-diary.helpers';
 import type { SyncAttemptDiaryOutcome } from './sync-attempt-diary.types';
 import {
@@ -17,7 +14,6 @@ import {
   recordSyncAttemptStarted,
   recordSyncAttemptSucceeded,
 } from './sync-runtime-status.helpers';
-import type { SyncRuntimeTriggerSource } from './sync-runtime-status.types';
 import {
   beginSyncConnectionAttempt,
   markSyncConnectionFailed,
@@ -31,36 +27,6 @@ import type {
   SyncPrerequisiteVerdict,
 } from './sync-facade.types';
 import type { SyncFlushRequest } from './sync-flush.types';
-
-/**
- * Starts a cover sweep once a foreground sync cycle's own attempt has settled -- success, the
- * `hasMorePending` early return, or failure -- for a trigger source in `COVER_SWEEP_TRIGGER_SOURCES`,
- * or for a cycle that always heals the snapshot (mount and resume), whose sweep runs after the heal
- * so newly healed rows get their covers.
- * Never awaited: image downloads must never hold the caller's returned promise (the manual refresh
- * spinner included).
- *
- * A `manual` pull forces every active cover to revalidate (`runCoverSweep`'s `force` option): the
- * bridge answers an unchanged cover with a cheap 304, so the user's own pull-to-refresh always
- * checks for a cover replaced at the same source path instead of waiting out its
- * `nextAttemptAt`. `ws_sync_required` and `network_regained` stay unforced, honoring the normal TTL.
- * `runCoverSweep` is single-flight for an unforced call, so this safely joins an already-running
- * unforced sweep instead of starting a second one; a forced call never joins one running unforced
- * (see `runCoverSweep`'s own doc comment).
- */
-function triggerCoverSweep(
-  rawDb: SQLiteDatabase,
-  source: SyncRuntimeTriggerSource,
-  healSnapshot: SnapshotHealDemand,
-): void {
-  if (!COVER_SWEEP_TRIGGER_SOURCES.has(source) && healSnapshot !== 'always') {
-    return;
-  }
-
-  void runCoverSweep(rawDb, undefined, { force: source === 'manual' }).catch((error: unknown) => {
-    console.warn('[useSyncFacade] Cover sweep failed', error);
-  });
-}
 
 /**
  * Resolves whether this facade may sync, must publish local mode, or knows nothing yet.
@@ -154,7 +120,6 @@ export async function runCoordinatedForegroundSyncCycle({
     if (result.hasMorePending) {
       // The reconcile above was answered, so this cycle reached the bridge (ADR 009 R-9).
       markSyncConnectionPending(attempt, Date.now());
-      triggerCoverSweep(rawDb, source, healSnapshot);
       outcome = 'closed';
       return result.syncedCount;
     }
@@ -167,7 +132,6 @@ export async function runCoordinatedForegroundSyncCycle({
       publishConnection: () => markSyncConnectionSucceeded(attempt, syncedAt),
     });
 
-    triggerCoverSweep(rawDb, source, healSnapshot);
     outcome = 'closed';
     return result.syncedCount;
   } catch (error) {
@@ -176,7 +140,6 @@ export async function runCoordinatedForegroundSyncCycle({
     // The heal demand is served even when the sends failed (ADR 009 R-7): the snapshot is a
     // separate read, rows that failed stay unconfirmed so the heal skips them, and it never throws.
     await healSnapshotOnDemand(rawDb, healSnapshot);
-    triggerCoverSweep(rawDb, source, healSnapshot);
     await publishSyncConnectionAttempt({
       attempt,
       persistTelemetry: () =>

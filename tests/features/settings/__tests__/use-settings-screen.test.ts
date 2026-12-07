@@ -8,6 +8,8 @@ import { useBridgeConfig } from '../../../../src/features/settings/use-bridge-co
 import { useSyncFacade } from '../../../../src/features/sync/use-sync-facade';
 import { useSyncTelemetryPreference } from '../../../../src/features/settings/use-sync-telemetry-preference';
 import * as batteryOptimizationModule from '../../../../src/features/sync/native-battery-optimization.helpers';
+import { consumeForcedRefresh } from '../../../../src/features/anime-covers/anime-covers-force.helpers';
+import { resetAnimeCoversRuntimeForTests } from '../../../../src/features/anime-covers/anime-covers-runtime.helpers';
 import { useSettingsScreen } from '../../../../src/features/settings/ui/SettingsScreen/use-settings-screen';
 import type { SettingsScreenViewModel } from '../../../../src/features/settings/ui/SettingsScreen/settings-screen.types';
 
@@ -68,6 +70,7 @@ describe('useSettingsScreen', () => {
   const mockIsAvailable = jest.fn<boolean, []>();
 
   beforeEach(() => {
+    resetAnimeCoversRuntimeForTests();
     jest.clearAllMocks();
     jest.spyOn(Alert, 'alert').mockImplementation(jest.fn());
     manualSync.mockResolvedValue(1);
@@ -181,6 +184,24 @@ describe('useSettingsScreen', () => {
     });
 
     expect(manualSync).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the next covers refresh as forced right before the manual sync starts', () => {
+    let forcedWhenSyncStarted = false;
+
+    manualSync.mockImplementationOnce(async () => {
+      forcedWhenSyncStarted = consumeForcedRefresh(Date.now());
+
+      return 1;
+    });
+
+    const { result } = renderHook(() => useSettingsScreen({}));
+
+    act(() => {
+      result.current.handleStatusAction?.();
+    });
+
+    expect(forcedWhenSyncStarted).toBe(true);
   });
 
   it('logs and swallows a rejected manual sync, since the status card already reflects it', async () => {

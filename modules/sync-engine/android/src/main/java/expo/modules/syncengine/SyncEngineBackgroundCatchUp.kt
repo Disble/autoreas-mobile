@@ -20,7 +20,8 @@ const val COVER_MANIFEST_FILE_NAME = "manifest.json"
 
 /**
  * The directory native downloads land in; mirrors `COVER_INBOX_DIRECTORY_NAME` in
- * `cover-files.constants.ts`. The JS cover store adopts each complete pair into `covers/`.
+ * `cover-files.constants.ts`. The JS anime-covers feature (`src/features/anime-covers`, ADR 010) shows
+ * the inbox covers read-only and folds each complete pair into `covers/` during a refresh the Bridge answered.
  */
 const val COVER_INBOX_DIRECTORY_NAME = "covers-inbox"
 
@@ -32,7 +33,7 @@ const val COVER_PREFETCH_MAX_PER_ATTEMPT = 3
 
 /**
  * How long a cover that did not come back as an image waits before this process asks again. The
- * JS sweep owns every non-image answer (absent, unknown, backoff); this only keeps a cover the
+ * JS covers refresh owns every non-image answer (absent, unknown, backoff); this only keeps a cover the
  * bridge cannot give from being asked on every tick while the app stays in the background.
  */
 const val COVER_PREFETCH_RETRY_MS = 60 * 60 * 1000L
@@ -40,8 +41,8 @@ const val COVER_PREFETCH_RETRY_MS = 60 * 60 * 1000L
 /**
  * Background catch-up that runs after an attempt that reached the bridge (`closed`): it downloads
  * the covers of animes that have none yet, so an anime that arrives while the app is in the
- * background opens with its cover. The cover sweep used to run only from the JS foreground cycle,
- * which never runs in the background.
+ * background opens with its cover. The JS covers refresh runs only after a foreground
+ * sync reached the Bridge, which never happens in the background.
  *
  * Never throws: every failure is logged and leaves the previous state, because a catch-up step is
  * best effort and must never change how the attempt itself ended.
@@ -66,11 +67,11 @@ data class CoverPrefetchTarget(val animeId: String, val sourceKey: String)
 /**
  * Downloads the covers of active animes that have NO entry in the JS cover manifest yet -- the
  * animes that reached the tablet in the background -- into [COVER_INBOX_DIRECTORY_NAME]. It never
- * writes `covers/` or the manifest: the JS sweep rewrites the manifest from memory and deletes
- * every file it does not reference, so a native write there would be lost or deleted. Instead each
+ * writes `covers/` or the manifest: the JS covers refresh rewrites the manifest from memory and
+ * deletes every file it does not reference after a pass the Bridge answered to the end, so a native write there would be lost or deleted. Instead each
  * download becomes a pair, `<name>.jpg` then `<name>.json`, both written to a temp name and renamed,
- * and the JS store adopts only pairs whose sidecar exists (see `adoptCoverInbox`). Revalidation,
- * `304`s, absent covers and backoff all stay with the JS sweep.
+ * and the JS feature adopts only pairs whose sidecar exists (see `adoptCoverInboxImage`). Revalidation,
+ * `304`s, absent covers and backoff all stay with the JS covers refresh.
  *
  * Candidates are the active rows of `animes` plus the animes staged in `pending_remote_changes`
  * that the foreground has not drained yet, so a cover can arrive with the anime itself.

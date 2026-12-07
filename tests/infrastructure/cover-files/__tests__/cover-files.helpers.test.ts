@@ -1,7 +1,6 @@
 import {
   buildCoverFileName,
   normalizeCoverSourceKey,
-  parseCoverManifest,
 } from '../../../../src/infrastructure/cover-files/cover-files.helpers';
 
 describe('buildCoverFileName', () => {
@@ -81,89 +80,6 @@ describe('buildCoverFileName', () => {
     const escapedSpace = buildCoverFileName('a b', '"etag"', 'fallback');
 
     expect(literalUnderscoreDigits).not.toBe(escapedSpace);
-  });
-});
-
-describe('parseCoverManifest', () => {
-  it('parses a valid v1 manifest', () => {
-    const raw = {
-      version: 1,
-      entries: {
-        'anime-1': {
-          status: 'image',
-          fileName: 'anime-1-abc.jpg',
-          etag: '"abc"',
-          checkedAt: 1000,
-          nextAttemptAt: 2000,
-          failureCount: 0,
-        },
-      },
-    };
-
-    expect(parseCoverManifest(raw)).toEqual(raw);
-  });
-
-  it('returns an empty manifest for missing input', () => {
-    expect(parseCoverManifest(null)).toEqual({ version: 1, entries: {} });
-    expect(parseCoverManifest(undefined)).toEqual({ version: 1, entries: {} });
-  });
-
-  it('returns an empty manifest for invalid input', () => {
-    expect(parseCoverManifest({ not: 'a manifest' })).toEqual({ version: 1, entries: {} });
-    expect(parseCoverManifest('not even an object')).toEqual({ version: 1, entries: {} });
-  });
-
-  it('returns an empty manifest for the wrong version', () => {
-    expect(parseCoverManifest({ version: 2, entries: {} })).toEqual({ version: 1, entries: {} });
-  });
-
-  it('accepts a legacy v1 entry with no sourceKey, without dropping it to the empty manifest', () => {
-    const raw = {
-      version: 1,
-      entries: {
-        'anime-1': {
-          status: 'absent',
-          fileName: null,
-          etag: null,
-          checkedAt: 1000,
-          nextAttemptAt: 2000,
-          failureCount: 0,
-        },
-      },
-    };
-
-    const parsed = parseCoverManifest(raw);
-
-    expect(parsed.entries['anime-1']).toEqual(raw.entries['anime-1']);
-    expect(parsed.entries['anime-1'].sourceKey).toBeUndefined();
-  });
-
-  it('parses a v1 entry carrying a sourceKey (image and absent shapes)', () => {
-    const raw = {
-      version: 1,
-      entries: {
-        'anime-1': {
-          status: 'image',
-          fileName: 'anime-1-abc.jpg',
-          etag: '"abc"',
-          checkedAt: 1000,
-          nextAttemptAt: 2000,
-          failureCount: 0,
-          sourceKey: 'https://cdn.example.com/anime-1.jpg',
-        },
-        'anime-2': {
-          status: 'absent',
-          fileName: null,
-          etag: null,
-          checkedAt: 1000,
-          nextAttemptAt: 2000,
-          failureCount: 0,
-          sourceKey: null,
-        },
-      },
-    };
-
-    expect(parseCoverManifest(raw)).toEqual(raw);
   });
 });
 

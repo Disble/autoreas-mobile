@@ -57,9 +57,18 @@ const CORE_FILES = [
 
 /** IMPORTANT-tier files: user-visible sync features and orchestration with real branching. */
 const IMPORTANT_FILES = [
-  'src/features/sync/cover-sweep/cover-sweep-entry.helpers.ts',
-  'src/features/sync/cover-sweep/cover-sweep.helpers.ts',
-  'src/features/sync/cover-sweep/cover-sweep-lock.ts',
+  // src/features/anime-covers/** -- the cover load, refresh and their rules (ADR 010).
+  'src/features/anime-covers/anime-covers-entry.helpers.ts',
+  'src/features/anime-covers/anime-covers-fold.helpers.ts',
+  'src/features/anime-covers/anime-covers-load.helpers.ts',
+  'src/features/anime-covers/anime-covers-lock.helpers.ts',
+  'src/features/anime-covers/anime-covers-publish.helpers.ts',
+  'src/features/anime-covers/anime-covers-refresh.helpers.ts',
+  'src/features/anime-covers/anime-covers-runtime.helpers.ts',
+  'src/features/anime-covers/anime-covers-select.helpers.ts',
+  'src/features/anime-covers/anime-covers-settle.helpers.ts',
+  'src/features/anime-covers/anime-covers-show.helpers.ts',
+  'src/features/anime-covers/ui/AnimeCoversRuntime/use-anime-covers-runtime.ts',
   'src/features/sync/snapshot-heal.helpers.ts',
   'src/features/sync/native-battery-optimization.helpers.ts',
   'src/features/sync/native-foreground-service-presence.helpers.ts',
@@ -76,7 +85,6 @@ const IMPORTANT_FILES = [
   'src/features/sync/sync-visible-status.helpers.ts',
   'src/features/sync/ui/SyncRuntimeGate/sync-runtime-gate.helpers.ts',
   'src/features/sync/ui/SyncRuntimeGate/use-sync-runtime-gate.ts',
-  'src/features/sync/use-foreground-resync.ts',
   'src/features/sync/use-remote-change-drain.ts',
   'src/features/sync/use-sync-facade.ts',
   'src/features/sync/use-sync-runtime.ts',

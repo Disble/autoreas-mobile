@@ -33,8 +33,7 @@ flowchart LR
     DFL["flushSyncDiagnosticsOutbox"]
     SEAS["useSeasonSync"]
     DRN["useRemoteChangeDrain"]
-    RSY["useForegroundResync<br/>(GET /api/animes heal)"]
-    CVR["runCoverSweep"]
+    COV["anime-covers feature (ADR 010)<br/>load once, refresh on Bridge contact"]
     EXF["SyncExecutionFacade<br/>(FGS adapter + floor strategy)"]
     BC["BridgeClient<br/>(JS HTTP/WS gateway)"]
   end
@@ -68,12 +67,13 @@ flowchart LR
 
   UI --> OPL & SRQT
   UI -->|kick, episodes only| REC
-  RT --> FAC & WS & DRN & RSY & SEAS & EXF
+  RT --> FAC & WS & DRN & SEAS & EXF
   WS -->|anime_*, sync_required| FAC
   WS -->|season_changed, preferences_changed| SEAS
-  FAC --> REC & SRQ & CVR
+  FAC --> REC & SRQ
+  FAC -.->|"published bridgeContact (reached)"| COV
   REC --> DFL
-  REC & SRQ & DFL & SEAS & RSY & CVR & WS --> BC
+  REC & SRQ & DFL & SEAS & COV & WS --> BC
   REC --> OPL & ANI & CFG
   SRQ --> SRQT
   DRN --> PRC --> ANI

@@ -25,10 +25,6 @@ jest.mock('../../../src/infrastructure/db/native-runtime/native-runtime.helpers'
   useOptionalLiveQuery: (_query: unknown, fallback: unknown) => ({ data: fallback }),
 }));
 
-jest.mock('../../../src/features/sync/cover-sweep/cover-sweep.helpers', () => ({
-  runCoverSweep: jest.fn().mockResolvedValue(undefined),
-}));
-
 /** An empty reconcile answer: the bridge was reached and had nothing to say. */
 const EMPTY_RECONCILE = {
   status: 202,

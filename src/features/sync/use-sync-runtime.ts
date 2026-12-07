@@ -14,7 +14,6 @@ import {
   resolveNetworkTransition,
 } from "./sync-runtime-network.helpers";
 import { updateSyncRuntimeStatusSnapshot } from "./sync-runtime-status.helpers";
-import { useForegroundResync } from "./use-foreground-resync";
 import { useRemoteChangeDrain } from "./use-remote-change-drain";
 import { useSyncFacade } from "./use-sync-facade";
 import type {
@@ -199,11 +198,6 @@ export function useSyncRuntime(
   // app restart. Mounted at the runtime root alongside WS/AppState/network wiring since it
   // shares the same foreground-only lifecycle.
   useRemoteChangeDrain();
-
-  // Cover hydration on mount + app-resume. The snapshot-authoritative heal those events trigger is
-  // a demand of the dispatched `bootstrap` and `app_active` cycles below (ADR 009 R-7), so it is
-  // single-flight with every other trigger.
-  useForegroundResync();
 
   useEffect(() => {
     if (!props.isBootstrapped) {
