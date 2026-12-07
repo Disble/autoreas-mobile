@@ -354,14 +354,15 @@ flowchart TD
   G --> G1["next round: successors of confirmed keys, until none or the 20 s chain budget"]
   G1 --> G2["one more pull round after a delivered (204) rating, so the grade it recorded lands in animes.season; 404/409 owe none"]
   G2 --> H{"hasMorePending"}
-  H -->|yes| H1["markSyncConnectionPending, cover sweep"]
+  H -->|yes| H1["markSyncConnectionPending, publishes bridgeContact reached"]
   H -->|no| I["recordSyncAttemptSucceeded with diagnosticsFlush"]
-  I --> J["cover sweep"]
+  I --> J["markSyncConnectionSucceeded, publishes bridgeContact reached"]
+  J -.->|"covers feature subscribes, ADR 010"| CV1["refreshAnimeCovers"]
   E6 --> K["recordSyncAttemptFailed, markSyncConnectionFailed"]
   subgraph FG["Foreground-only, on mount and app resume"]
     R1["useRemoteChangeDrain to drainPendingRemoteChanges"] --> R2["load pending_remote_changes, apply via merge boundary, delete in same transaction"]
     R3["bootstrap / app_active / ws_reconnected flush (heal demand)"] --> R4["resyncFromBridgeSnapshot full heal inside the dispatched cycle, skips animes with an unconfirmed edit (an update row; a queued rating never blocks it); ws_reconnected only if the last successful heal is over 5 min old"]
-    R3 --> R5["runCoverSweep after an always heal"]
+    R6["AnimeCoversRuntime: loadAnimeCovers once per process, read-only"]
   end
   subgraph OUT["Local mutation outbox"]
     O1["applyAnimeMutationPatch"] --> O2["BEGIN IMMEDIATE: update animes and insert operation_log row pending"]
@@ -375,6 +376,11 @@ flowchart TD
 - **Staging drain is the only path background data reaches `animes`.**
   [`drainPendingRemoteChanges`](../src/features/sync/remote-change-drain.helpers.ts) applies and
   deletes staged rows in one deferred transaction, on the reactive connection.
+- **Covers are their own feature, not a sync step.** [`src/features/anime-covers`](../src/features/anime-covers)
+  loads the covers from disk once per app process (read-only) and refreshes them only after sync
+  publishes a new `bridgeContact` with `reached: true`; a manual sync marks that refresh as forced.
+  Sync neither imports nor calls the feature. Only a refresh the Bridge answered to the end deletes
+  files. See [ADR 010](./adr/010-anime-covers-feature-and-single-owner.md).
 - **Snapshot heal.** [`resyncFromBridgeSnapshot`](../src/features/sync/full-resync.helpers.ts)
   pulls the full bridge list on mount and app resume and diffs it into local rows, skipping any
   anime with a pending/processing outbox op so un-acked local intent is never clobbered.

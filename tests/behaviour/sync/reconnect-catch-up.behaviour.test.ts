@@ -1,5 +1,4 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
-import * as coverSweep from '../../../src/features/sync/cover-sweep/cover-sweep.helpers';
 import { SNAPSHOT_HEAL_STALE_AFTER_MS } from '../../../src/features/sync/snapshot-heal.constants';
 import { resetSyncConnectionStore } from '../../../src/features/sync/sync-connection-store';
 import { dispatchForegroundSyncFlush } from '../../../src/features/sync/sync-facade.helpers';
@@ -26,10 +25,6 @@ jest.mock('../../../src/infrastructure/db/native-runtime/native-runtime.helpers'
 }));
 
 // Fire-and-forget image work, not an outbound kind: stubbed so the response queue is about the sends.
-jest.mock('../../../src/features/sync/cover-sweep/cover-sweep.helpers', () => ({
-  runCoverSweep: jest.fn().mockResolvedValue(undefined),
-}));
-
 /** The cursor the paired database starts from, so a pull "since the cursor" is visible. */
 const STORED_CURSOR = 41;
 
@@ -95,7 +90,6 @@ describe('reconnect catch-up (ADR 009 R-7)', () => {
     resetSyncFlush();
     now = START_AT;
     jest.spyOn(Date, 'now').mockImplementation(() => now);
-    (coverSweep.runCoverSweep as jest.Mock).mockClear();
     // What the mounted foreground runtime does.
     registerSyncFlushDispatcher(dispatchForegroundSyncFlush);
   });
@@ -106,21 +100,14 @@ describe('reconnect catch-up (ADR 009 R-7)', () => {
     jest.restoreAllMocks();
   });
 
-  it('heals the full snapshot on mount, then sweeps covers after the heal', async () => {
+  it('heals the full snapshot on mount', async () => {
     const adapter = await openRepairedDatabase();
     fakeBridge.queueResponse(EMPTY_RECONCILE);
     fakeBridge.queueResponse(EMPTY_SNAPSHOT);
-    let requestsSeenBySweep = -1;
-    (coverSweep.runCoverSweep as jest.Mock).mockImplementationOnce(async () => {
-      requestsSeenBySweep = fakeBridge.requests.length;
-    });
 
     await requestFlush(adapter, 'bootstrap');
 
     expect(sentPaths(fakeBridge)).toEqual(['POST /api/sync/reconcile', 'GET /api/animes']);
-    expect(coverSweep.runCoverSweep).toHaveBeenCalledTimes(1);
-    expect(coverSweep.runCoverSweep).toHaveBeenCalledWith(adapter, undefined, { force: false });
-    expect(requestsSeenBySweep).toBe(2);
   });
 
   it('heals the full snapshot on resume, however recent the last heal was', async () => {
@@ -252,6 +239,5 @@ describe('reconnect catch-up (ADR 009 R-7)', () => {
     await requestFlush(adapter, 'local_mutation');
 
     expect(sentPaths(fakeBridge)).toEqual(['POST /api/sync/reconcile']);
-    expect(coverSweep.runCoverSweep).not.toHaveBeenCalled();
   });
 });

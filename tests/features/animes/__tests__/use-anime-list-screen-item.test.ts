@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react-native";
 import type { AnimeListScreenItemProps } from "../../../../src/features/animes/ui/AnimeListScreen/anime-list-screen.types";
 import { useAnimeListScreenItem } from "../../../../src/features/animes/ui/AnimeListScreen/use-anime-list-screen-item";
-import { useCoverUriStore } from "../../../../src/infrastructure/store/cover-uri-store";
+import { publishAnimeCovers } from "../../../../src/features/anime-covers/anime-covers-publish.helpers";
+import { useAnimeCoversStore } from "../../../../src/features/anime-covers/anime-covers-store.constants";
 import { buildAnimeListItemFixture } from "./use-anime-list-item-renderer.helpers";
 
 /** Builds one row's props with spy handlers, for the anime with the given id. */
@@ -25,7 +26,7 @@ function buildItemProps(
 describe("useAnimeListScreenItem", () => {
   afterEach(() => {
     act(() => {
-      useCoverUriStore.setState({ coverUriByAnimeId: {} });
+      useAnimeCoversStore.setState({ status: "not_loaded", coverUriByAnimeId: {} });
     });
   });
 
@@ -61,14 +62,17 @@ describe("useAnimeListScreenItem", () => {
     expect(props.handleOpenStateSheet).toHaveBeenCalledWith("anime-2", 2);
   });
 
-  it("reads only its own cover from the cover-uri-store, reacting to a store update", () => {
+  it("reads only its own cover from the anime covers feature, reacting to a store update", () => {
     const props = buildItemProps("anime-1");
     const { result } = renderHook(() => useAnimeListScreenItem(props));
 
     expect(result.current.coverUri).toBeNull();
 
     act(() => {
-      useCoverUriStore.getState().setCoverUris({ "anime-1": "file:///covers/anime-1.jpg" });
+      publishAnimeCovers({
+        status: "loaded",
+        coverUriByAnimeId: { "anime-1": "file:///covers/anime-1.jpg" },
+      });
     });
 
     expect(result.current.coverUri).toBe("file:///covers/anime-1.jpg");
@@ -84,7 +88,10 @@ describe("useAnimeListScreenItem", () => {
     const rendersBefore = renderCount;
 
     act(() => {
-      useCoverUriStore.getState().setCoverUris({ "anime-2": "file:///covers/anime-2.jpg" });
+      publishAnimeCovers({
+        status: "loaded",
+        coverUriByAnimeId: { "anime-2": "file:///covers/anime-2.jpg" },
+      });
     });
 
     expect(renderCount).toBe(rendersBefore);

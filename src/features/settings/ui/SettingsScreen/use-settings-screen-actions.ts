@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Alert, Linking } from 'react-native';
+import { markNextAnimeCoversRefreshForced } from '../../../anime-covers';
 import type {
   UseSettingsScreenActionsInput,
   UseSettingsScreenActionsResult,
@@ -34,6 +35,7 @@ export function useSettingsScreenActions({
   }, [router]);
 
   const handleSyncNow = useCallback(() => {
+    markNextAnimeCoversRefreshForced();
     // The status card reflects the outcome through the live sync facts, so a failed manual sync
     // needs no extra surface here: the card already says the PC did not answer.
     manualSync().catch((error: unknown) => {

@@ -6,11 +6,8 @@ export type CoverManifestEntryStatus = 'image' | 'absent' | 'unknown' | 'transie
  * `'transient'` -- an offline-safe cover must never be wiped by a downgraded or old bridge, or by
  * a run of transient failures.
  *
- * `sourceKey` is the normalized `portada` (see `normalizeCoverSourceKey`) this entry was last
- * resolved against. It is OPTIONAL for backward compatibility: a v1 manifest persisted before this
- * field existed carries entries without it, and a missing `sourceKey` must count as a mismatch
- * against the current `portada` so the entry gets re-asked exactly once (see
- * `selectCoverSweepTargets`), never as a false match that would hide a changed cover forever.
+ * `sourceKey` is the normalized `portada` (see `normalizeCoverSourceKey`) this entry was last resolved
+ * against, so a later pass can tell a stale schedule from a changed cover.
  */
 export interface CoverManifestEntry {
   readonly status: CoverManifestEntryStatus;
@@ -19,7 +16,7 @@ export interface CoverManifestEntry {
   readonly checkedAt: number | null;
   readonly nextAttemptAt: number;
   readonly failureCount: number;
-  readonly sourceKey?: string | null;
+  readonly sourceKey: string | null;
 }
 
 /** Persisted v1 cover manifest: every known anime's cover bookkeeping, keyed by anime id. */
@@ -40,3 +37,20 @@ export interface CoverInboxEntry {
   readonly fetchedAt: number;
   readonly sidecarFileName: string;
 }
+
+/** Why a manifest that exists could not be used: unreadable file, text that is not JSON, or JSON that fails the v1 schema. */
+export type CoverManifestReadFailureReason = 'unreadable' | 'invalid_json' | 'schema_invalid';
+
+/**
+ * What reading the manifest found. `missing` (no manifest and no temp file) is a normal first-run
+ * state; `failed` means a manifest is there but cannot be trusted. The two are never merged, so a
+ * caller can never mistake "could not read" for "there are no covers".
+ */
+export type CoverManifestReadResult =
+  | { readonly kind: 'read'; readonly manifest: CoverManifest }
+  | { readonly kind: 'missing' }
+  | {
+      readonly kind: 'failed';
+      readonly reason: CoverManifestReadFailureReason;
+      readonly error: unknown;
+    };

@@ -151,10 +151,6 @@ jest.mock("../../../src/features/sync/use-remote-change-drain", () => ({
   useRemoteChangeDrain: jest.fn(),
 }));
 
-jest.mock("../../../src/features/sync/use-foreground-resync", () => ({
-  useForegroundResync: jest.fn(),
-}));
-
 /** Notifies every captured `AppState` listener of a state transition. */
 function emitAppState(status: string) {
   appStateListeners.forEach((listener) => {

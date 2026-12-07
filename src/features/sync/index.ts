@@ -11,3 +11,5 @@ export type {
   UnresolvedKeyRef,
   UnresolvedResolutionErrorCode,
 } from './unresolved-key.types';
+export { getSyncConnectionSnapshot, subscribeSyncConnection } from './sync-connection-store';
+export type { SyncBridgeContact } from './sync-connection-store';

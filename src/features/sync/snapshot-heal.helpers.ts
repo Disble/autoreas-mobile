@@ -38,6 +38,6 @@ export async function healSnapshotOnDemand(
     await resyncFromBridgeSnapshot(rawDb);
     LAST_SUCCESSFUL_SNAPSHOT_HEAL_AT.set(rawDb, now());
   } catch (error: unknown) {
-    console.warn('[useForegroundResync] Resync failed', error);
+    console.warn('[snapshotHeal] Resync failed', error);
   }
 }

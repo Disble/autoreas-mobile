@@ -85,10 +85,6 @@ jest.mock("../../../src/features/sync/use-remote-change-drain", () => ({
   useRemoteChangeDrain: jest.fn(),
 }));
 
-jest.mock("../../../src/features/sync/use-foreground-resync", () => ({
-  useForegroundResync: jest.fn(),
-}));
-
 /**
  * Upper bound of the settle window the runtime may take before it re-reads the persisted status.
  * The production delay is a single short timer (~1-2 s); the tests advance PAST the budget instead

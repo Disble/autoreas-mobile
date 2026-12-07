@@ -4,10 +4,13 @@ import {
   COVER_MANIFEST_FILE_NAME,
   COVER_MANIFEST_TEMP_FILE_NAME,
   COVERS_DIRECTORY_NAME,
-  EMPTY_COVER_MANIFEST,
 } from './cover-files.constants';
 import { CoverInboxEntrySchema, CoverManifestSchema } from './cover-files.schema';
-import type { CoverInboxEntry, CoverManifest } from './cover-files.types';
+import type {
+  CoverInboxEntry,
+  CoverManifest,
+  CoverManifestReadResult,
+} from './cover-files.types';
 
 /**
  * Keeps only `[A-Za-z0-9-]` unescaped; every other UTF-16 code unit -- a literal underscore
@@ -81,17 +84,6 @@ export function normalizeCoverSourceKey(portada: string | null | undefined): str
   return trimmed;
 }
 
-/** Parses a persisted cover manifest, returning an empty v1 manifest for missing/invalid/wrong-version input. */
-export function parseCoverManifest(raw: unknown): CoverManifest {
-  const result = CoverManifestSchema.safeParse(raw);
-
-  if (!result.success) {
-    return EMPTY_COVER_MANIFEST;
-  }
-
-  return result.data;
-}
-
 /** Resolves the `covers/` directory under the app's document directory. */
 function getCoversDirectory(): Directory {
   return new Directory(Paths.document, COVERS_DIRECTORY_NAME);
@@ -114,15 +106,22 @@ function getManifestFile(): File {
 }
 
 /**
- * Reads the persisted cover manifest from disk. A missing file, unreadable file, or invalid JSON
- * all resolve to an empty v1 manifest rather than throwing, so a corrupt manifest never blocks
- * the sweep from starting fresh.
+ * Reads the persisted cover manifest and tells "there is none" apart from "it could not be read".
+ * A manifest that exists but cannot be used is never reported as empty: the caller decides what an unusable manifest means, so "no covers" and "could not read" can
+ * never be confused (ADR 010, rule 3).
  *
- * When the manifest is missing but its temp file is there, the temp file is read instead:
- * `writeCoverManifest` writes the temp file completely BEFORE it deletes the manifest, so a write
- * cut off between that delete and the move leaves the newest complete copy in the temp file.
+ * - `read`: the manifest parsed and matched the v1 schema.
+ * - `missing`: neither the manifest nor its temp file exists. The temp file is read instead when only
+ *   it exists: `writeCoverManifest` writes the temp file completely BEFORE it deletes the manifest, so a
+ *   write cut off between that delete and the move leaves the newest complete copy there.
+ * - `failed`: the file exists but is unreadable, is not JSON, or does not match the v1 schema. Carries
+ *   the reason and the underlying error.
+ *
+ * Never throws and never writes, moves or deletes anything.
  */
-export async function readCoverManifest(): Promise<CoverManifest> {
+export async function readCoverManifest(): Promise<CoverManifestReadResult> {
+  let raw: string;
+
   try {
     const manifestFile = getManifestFile();
     const file = manifestFile.exists
@@ -130,15 +129,29 @@ export async function readCoverManifest(): Promise<CoverManifest> {
       : new File(getCoversDirectory(), COVER_MANIFEST_TEMP_FILE_NAME);
 
     if (!file.exists) {
-      return parseCoverManifest(null);
+      return { kind: 'missing' };
     }
 
-    const raw = await file.text();
-
-    return parseCoverManifest(JSON.parse(raw));
-  } catch {
-    return parseCoverManifest(null);
+    raw = await file.text();
+  } catch (error) {
+    return { kind: 'failed', reason: 'unreadable', error };
   }
+
+  let json: unknown;
+
+  try {
+    json = JSON.parse(raw);
+  } catch (error) {
+    return { kind: 'failed', reason: 'invalid_json', error };
+  }
+
+  const parsed = CoverManifestSchema.safeParse(json);
+
+  if (!parsed.success) {
+    return { kind: 'failed', reason: 'schema_invalid', error: parsed.error };
+  }
+
+  return { kind: 'read', manifest: parsed.data };
 }
 
 /**
@@ -236,10 +249,20 @@ function parseCoverInboxEntry(raw: unknown, sidecarFileName: string): CoverInbox
   return { animeId, imageFileName, etag, sourceKey, fetchedAt, sidecarFileName };
 }
 
+/** Reads and validates one inbox sidecar without changing anything; `null` when it is unusable. */
+async function parseCoverInboxSidecarFile(sidecar: File): Promise<CoverInboxEntry | null> {
+  try {
+    return parseCoverInboxEntry(JSON.parse(await sidecar.text()), sidecar.name);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Lists every complete pair the native background sync left in the inbox. Only sidecars count:
- * native writes the image first and the sidecar last, so a sidecar means its image is whole. A
- * sidecar that cannot be read or parsed is garbage nobody can adopt, so it is deleted here.
+ * Lists every complete pair the native background sync left in the inbox, strictly read-only. Only sidecars
+ * count: native writes the image first and the sidecar last, so a sidecar means its image is whole.
+ * A sidecar that cannot be read or parsed, or whose image is gone, is skipped and left where it is. This is what showing
+ * covers uses, because showing must never change what is on disk.
  */
 export async function listCoverInboxEntries(): Promise<readonly CoverInboxEntry[]> {
   const directory = getCoverInboxDirectory();
@@ -249,26 +272,42 @@ export async function listCoverInboxEntries(): Promise<readonly CoverInboxEntry[
   }
 
   const sidecars = directory.list().filter((entry) => entry.name.toLowerCase().endsWith('.json'));
-  const entries = await Promise.all(sidecars.map((entry) => readCoverInboxSidecar(new File(directory, entry.name))));
+  const entries = await Promise.all(
+    sidecars.map((entry) => parseCoverInboxSidecarFile(new File(directory, entry.name))),
+  );
 
-  return entries.filter((entry): entry is CoverInboxEntry => entry !== null);
+  return entries.filter(
+    (entry): entry is CoverInboxEntry => entry !== null && new File(directory, entry.imageFileName).exists,
+  );
 }
 
-/** Reads one inbox sidecar, deleting it when it cannot be read or is not a valid v1 entry. */
-async function readCoverInboxSidecar(sidecar: File): Promise<CoverInboxEntry | null> {
-  try {
-    const entry = parseCoverInboxEntry(JSON.parse(await sidecar.text()), sidecar.name);
+/**
+ * Deletes every readable inbox sidecar whose image is gone. Native writes the image first and the
+ * sidecar last, so such a sidecar is never a download in progress: it is what stays behind when its
+ * image was moved or removed without it. Whole pairs and sidecars that cannot be parsed are left alone.
+ */
+export async function discardImagelessCoverInboxSidecars(): Promise<void> {
+  const directory = getCoverInboxDirectory();
 
-    if (entry) {
-      return entry;
-    }
-  } catch {
-    // Unreadable or not JSON: garbage nobody can adopt, deleted below.
+  if (!directory.exists) {
+    return;
   }
 
-  sidecar.delete();
+  const sidecars = directory.list().filter((entry) => entry.name.toLowerCase().endsWith('.json'));
+  const entries = await Promise.all(
+    sidecars.map((entry) => parseCoverInboxSidecarFile(new File(directory, entry.name))),
+  );
 
-  return null;
+  for (const entry of entries) {
+    if (entry !== null && !new File(directory, entry.imageFileName).exists) {
+      new File(directory, entry.sidecarFileName).delete();
+    }
+  }
+}
+
+/** Resolves the local `file://` URI of one inbox image, without touching disk. */
+export function getCoverInboxImageUri(imageFileName: string): string {
+  return new File(getCoverInboxDirectory(), imageFileName).uri;
 }
 
 /**
