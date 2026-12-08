@@ -71,6 +71,8 @@ function createNeverInitializingSQLiteProvider() {
 const mockSyncRuntimeGateRender = jest.fn();
 /** Records every render of the global battery-exemption prompt. */
 const mockBatteryExemptionPromptRender = jest.fn();
+/** Records every render of the global app-update prompt. */
+const mockAppUpdatePromptRender = jest.fn();
 /** Records every render of the anime covers runtime. */
 const mockAnimeCoversRuntimeRender = jest.fn();
 /** Records each render of the screen-stall probe wrapper. */
@@ -197,6 +199,13 @@ jest.mock('../../../../src/features/battery-exemption/ui/BatteryExemptionPrompt'
   },
 }));
 
+jest.mock('../../../../src/features/app-update/ui/AppUpdatePrompt', () => ({
+  AppUpdatePrompt: () => {
+    mockAppUpdatePromptRender();
+    return null;
+  },
+}));
+
 jest.mock('../../../../src/features/screen-health', () => ({
   ScreenStallProbe: ({ children }: { children: React.ReactNode }) => {
     mockScreenStallProbeRender();
@@ -239,6 +248,7 @@ describe('StartupBoundary integration', () => {
     expect(view.queryByText('mocked-slot')).not.toBeOnTheScreen();
     expect(mockSyncRuntimeGateRender).not.toHaveBeenCalled();
     expect(mockBatteryExemptionPromptRender).not.toHaveBeenCalled();
+    expect(mockAppUpdatePromptRender).not.toHaveBeenCalled();
     expect(mockAnimeCoversRuntimeRender).not.toHaveBeenCalled();
     expect(mockScreenStallProbeRender).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
@@ -286,6 +296,7 @@ describe('StartupBoundary integration', () => {
     expect(mockSyncRuntimeGateRender).toHaveBeenCalledTimes(1);
     // The global battery-exemption prompt mounts beside the sync gate, inside the same providers.
     expect(mockBatteryExemptionPromptRender).toHaveBeenCalled();
+    expect(mockAppUpdatePromptRender).toHaveBeenCalled();
     expect(mockAnimeCoversRuntimeRender).toHaveBeenCalled();
     expect(mockScreenStallProbeRender).toHaveBeenCalled();
     expect(replace).toHaveBeenCalledTimes(1);

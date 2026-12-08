@@ -2,6 +2,7 @@ import { Alert as HeroAlert, cn } from 'heroui-native';
 import { View } from 'react-native';
 import { ScreenScrollView } from '../../../../components/screen-scroll-view';
 import { AnimeFoldersSettingsCard } from '../../../anime-folders/ui/AnimeFoldersSettingsCard';
+import { AppUpdateSettingsCard } from '../../../app-update';
 import { SettingsBackgroundCard } from './SettingsBackgroundCard';
 import { SettingsConnectionCard } from './SettingsConnectionCard';
 import { SettingsPrivacyCard } from './SettingsPrivacyCard';
@@ -82,6 +83,7 @@ export function SettingsScreen(props: Readonly<SettingsScreenProps>) {
               handleToggleSyncTelemetry={handleToggleSyncTelemetry}
               isSyncTelemetryEnabled={isSyncTelemetryEnabled}
             />
+            <AppUpdateSettingsCard />
           </View>
         </View>
 

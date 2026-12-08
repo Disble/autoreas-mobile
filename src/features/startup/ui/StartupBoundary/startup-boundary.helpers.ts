@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SQLiteUnavailableScreen } from '../../../../components/sqlite-unavailable-screen';
 import { AppThemeProvider } from '../../../../contexts/app-theme-context/app-theme-context';
 import { AnimeCoversRuntime } from '../../../anime-covers';
+import { AppUpdatePrompt } from '../../../app-update';
 import { BatteryExemptionPrompt } from '../../../battery-exemption/ui/BatteryExemptionPrompt';
 import { ScreenStallProbe } from '../../../screen-health';
 import { SyncRuntimeGate } from '../../../sync/ui/SyncRuntimeGate/SyncRuntimeGate';
@@ -370,6 +371,7 @@ export function resolveStartupBoundaryRootContent(
           params.providerContent,
         ),
         createElement(BatteryExemptionPrompt),
+        createElement(AppUpdatePrompt),
         createElement(AnimeCoversRuntime),
       )
     : params.providerContent;
