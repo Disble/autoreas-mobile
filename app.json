@@ -26,6 +26,7 @@
     },
     "plugins": [
       "./plugins/withAndroidForegroundSync",
+      "./plugins/withAndroidApkUpdater",
       "./plugins/withAndroidGradleMemory",
       "./plugins/withAndroidLabDebuggable",
       "expo-router",

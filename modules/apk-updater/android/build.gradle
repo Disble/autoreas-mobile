@@ -1,0 +1,88 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+  // Per-class line+branch coverage gate; same plugin and version as
+  // modules/foreground-sync-ticker/android/build.gradle.
+  id 'org.jetbrains.kotlinx.kover' version '0.9.9'
+}
+
+group = 'expo.modules.apkupdater'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.apkupdater"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+
+  testOptions {
+    unitTests {
+      // Robolectric shadows load android.jar resources for the module, as on a real device.
+      includeAndroidResources = true
+      // A call to an Android API with no real implementation returns 0/null/false instead of
+      // throwing "not mocked".
+      returnDefaultValues = true
+    }
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+  // Same Robolectric line as modules/foreground-sync-ticker (first one supporting API 35).
+  testImplementation 'org.robolectric:robolectric:4.14.1'
+  testImplementation 'androidx.test:core:1.6.1'
+}
+
+// Per-class coverage gate, IMPORTANT tier only (80% line and branch). Every class is measured
+// except the ones that only run inside a React Native context or talk to the network and the
+// system installer: those are INFRA, like ForegroundSyncTickerModule.
+kover {
+  reports {
+    filters {
+      excludes {
+        classes(
+          'expo.modules.apkupdater.BuildConfig',
+          'expo.modules.apkupdater.BuildConfig$*',
+          // Expo module adapter: needs an AppContext the unit-test harness does not build.
+          'expo.modules.apkupdater.ApkUpdaterModule',
+          'expo.modules.apkupdater.ApkUpdaterModule$*',
+          // Socket I/O against GitHub; the decisions it takes live in tested pure files.
+          'expo.modules.apkupdater.ApkDownloader',
+          'expo.modules.apkupdater.ApkDownloader$*',
+          'expo.modules.apkupdater.ManifestFetcher',
+          'expo.modules.apkupdater.ManifestFetcher$*',
+          'expo.modules.apkupdater.HttpFetch',
+          'expo.modules.apkupdater.HttpFetch$*',
+          // PackageInstaller session plumbing: needs a real installer service.
+          'expo.modules.apkupdater.ApkInstaller',
+          'expo.modules.apkupdater.ApkInstaller$*',
+          // PackageManager reads: Robolectric has no real APK to inspect.
+          'expo.modules.apkupdater.AndroidApkInspector',
+          'expo.modules.apkupdater.AndroidApkInspector$*',
+        )
+      }
+    }
+
+    variant('debug') {
+      verify {
+        rule('IMPORTANT classes: 80% line coverage') {
+          groupBy = kotlinx.kover.gradle.plugin.dsl.GroupingEntityType.APPLICATION
+          bound {
+            coverageUnits = kotlinx.kover.gradle.plugin.dsl.CoverageUnit.LINE
+            aggregationForGroup = kotlinx.kover.gradle.plugin.dsl.AggregationType.COVERED_PERCENTAGE
+            minValue = 80
+          }
+        }
+        rule('IMPORTANT classes: 80% branch coverage') {
+          groupBy = kotlinx.kover.gradle.plugin.dsl.GroupingEntityType.APPLICATION
+          bound {
+            coverageUnits = kotlinx.kover.gradle.plugin.dsl.CoverageUnit.BRANCH
+            aggregationForGroup = kotlinx.kover.gradle.plugin.dsl.AggregationType.COVERED_PERCENTAGE
+            minValue = 80
+          }
+        }
+      }
+    }
+  }
+}
