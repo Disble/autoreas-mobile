@@ -98,10 +98,10 @@ Out of scope, each a separate change:
 
 | ID | Specs | Route | Status | Evidence |
 |----|-------|-------|--------|----------|
-| T1 | S2, S4, S5, S7 (native) | delegated writer (parallel unit A) | done, uncommitted | Kotlin RED compile → GREEN 66 tests, koverVerifyDebug ok; plugin jest 25 ok; lintDebug blocked by worklets CMake on this path |
-| T2 | S1, S3, S6, S4/S5 UI | delegated writer (parallel unit B) | done, uncommitted | RED module-not-found → GREEN 278 tests in touched suites; tsc, eslint, react-doctor 100 |
-| T3 | S8 | delegated writer (parallel unit C) | done, uncommitted | workflow test RED 6/6 → GREEN; tests/scripts 127 ok; actionlint unavailable |
-| T4 | all | parent: integration, gate, verifier, lab APK on device if available | pending | |
+| T1 | S2, S4, S5, S7 (native) | delegated writer (parallel unit A) | done, 888439b + de9d8be | Kotlin RED compile → GREEN 66 tests, koverVerifyDebug ok; plugin jest 25 ok; lintDebug blocked by worklets CMake on this path |
+| T2 | S1, S3, S6, S4/S5 UI | delegated writer (parallel unit B) | done, 6761deb + de9d8be | RED module-not-found → GREEN 278 tests in touched suites; tsc, eslint, react-doctor 100 |
+| T3 | S8 | delegated writer (parallel unit C) | done, 236e859 | workflow test RED 6/6 → GREEN; tests/scripts 127 ok; actionlint unavailable |
+| T4 | all | parent: integration, gate, verifier, lab APK on device if available | partial: gate + verifier done; device test pending | see L8-L10 |
 
 Route evidence: T1 to T3 are independent units with disjoint edit surfaces. Each is several files and 100+ lines, launched together: Writer trigger (a). T1 (install, signature) and T3 (CI release) name high-risk items 2 and 5, so an independent verifier runs at the end.
 
@@ -114,3 +114,6 @@ Route evidence: T1 to T3 are independent units with disjoint edit surfaces. Each
 - L5 (2026-12-08, owner): "Yes", answering "¿Empiezo a construir el actualizador?" Implementation authorized.
 - L6 (2026-12-08, evidence): the v2.8.2 APK has only a V2 signer, with certificate SHA-256 `10a18376…8b7d`. The repository `Disble/autoreas-mobile` is PUBLIC.
 - L7 (2026-12-08, parent): the three writers finished. The parent accepted one JS deviation from the contract: `recordCheck` runs only after `ok` or `not_found`, so a failed offline check does not block the "network regained" retry for 6 h. The parent also accepted these native choices: an invalid manifest passed to `downloadAndVerify` returns `version_mismatch`, and an unreadable signer returns `signer_mismatch`. In CI, `update.json` is generated in the `publish` job, the badging travels in the `release-apk` artifact, and `MIN_SUPPORTED_VERSION_CODE` is a workflow env constant (0).
+- L8 (2026-12-08, parent): the full suite ran with 273 suites. One suite hung: a new settings test ran a failing `toBe` on test instances and pretty-printed the whole tree. The writer had reported it green, but its path pattern containing `(tabs)` matched no test, so that suite never ran. Fixed by comparing render order as numbers; 12/12 now pass. Fallow then flagged: the feature index.ts was unused (now imported through it); 4 dead exports in release-update-manifest.mjs (now private); validateManifest at cyclomatic 20 (now a rules table); describeAppUpdateStatus (now a lookup table); parseBadging and the CLI main (simplified). The audit now exits 0.
+- L9 (2026-12-08, evidence): commits 888439b (native), 6761deb (JS) and 236e859 (CI) each passed the whole pre-commit gate. react-doctor scored 100/100. An independent verifier found every S# PASS by reading the code; the device behavior is unverifiable here. It reported one blocker, B1: `InputStream.readNBytes` is API 33+, so fetchManifest crashed on Android 7-12. It also noted unguarded API 26 calls and that a failed automatic check dropped an offered update. All three are fixed in the 4th commit, with RED observed for the Kotlin compile and the JS test.
+- L10 (2026-12-08, native review): assess = high (escalated item 2), review_due true. START stopped with `lens_context_budget_exceeded` on the whole range 7c7b556..HEAD (5.4k lines). No authority was created. Per-commit review would need detached checkouts and is still pending.
