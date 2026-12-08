@@ -198,6 +198,11 @@ release). It then creates the release as a draft, uploads every asset, and only 
 still uploading. Last, it downloads the live `update.json` (retrying while the CDN catches up) and
 fails unless it equals the generated one.
 
+**Rerunning a failed `publish`.** If the job fails after the draft exists, a rerun's
+`gh release create` collides with that draft. Delete the leftover draft first
+(`gh release delete vX.Y.Z --repo Disble/autoreas-mobile`, draft only), then rerun the job. A
+draft is never visible to the app, so a leftover one breaks nothing in the meantime.
+
 **Marking an update important.** Set `MIN_SUPPORTED_VERSION_CODE` in the workflow-level `env` of
 `release.yml` to the lowest `versionCode` that may skip this release, in the commit that ships it.
 It is `0` by default, which marks nothing important. Put it back to `0` when the next ordinary

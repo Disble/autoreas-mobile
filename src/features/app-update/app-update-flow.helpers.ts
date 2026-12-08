@@ -126,7 +126,10 @@ async function runCheck(
   });
 }
 
-/** An automatic check fails silently; a manual one shows the reason. */
+/**
+ * An automatic check fails silently and keeps an update already offered; a manual one shows the
+ * reason.
+ */
 function settleCheckFailure(
   isManual: boolean,
   reason: AppUpdateErrorReason,
@@ -136,7 +139,9 @@ function settleCheckFailure(
     return;
   }
 
-  patchAppUpdateState({ phase: "idle" });
+  patchAppUpdateState({
+    phase: getAppUpdateState().manifest ? "available" : "idle",
+  });
 }
 
 /** Starts the install-status listener for the late outcomes of the PackageInstaller session. */

@@ -22,7 +22,9 @@ internal class ApkInstaller(private val context: Context) {
     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
       setAppPackageName(context.packageName)
       setSize(file.length())
-      setInstallReason(android.content.pm.PackageManager.INSTALL_REASON_USER)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        setInstallReason(android.content.pm.PackageManager.INSTALL_REASON_USER)
+      }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
       }

@@ -156,6 +156,24 @@ describe("checkForUpdate", () => {
     });
   });
 
+  it("keeps an offered update when a later automatic check fails", async () => {
+    native.fetchManifest.mockResolvedValueOnce({ status: "ok", manifest: MANIFEST });
+    await checkForUpdate({ isManual: false, now: NOW });
+    expect(getAppUpdateState().phase).toBe("available");
+
+    native.fetchManifest.mockResolvedValueOnce({
+      status: "error",
+      reason: "network",
+      message: "x",
+    });
+    await checkForUpdate({ isManual: false, now: NOW * 2 });
+    expect(getAppUpdateState()).toMatchObject({
+      phase: "available",
+      manifest: MANIFEST,
+      errorReason: null,
+    });
+  });
+
   it("shows not_found and errors for a manual check", async () => {
     native.fetchManifest.mockResolvedValueOnce({ status: "not_found" });
     await checkForUpdate({ isManual: true, now: NOW });

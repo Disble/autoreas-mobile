@@ -13,7 +13,8 @@ internal class ManifestFetcher(context: Context) {
       val connection = HttpFetch.open(url, null)
       try {
         when (val code = connection.responseCode) {
-          200 -> connection.inputStream.use { it.readNBytes(MAX_MANIFEST_BYTES).toString(Charsets.UTF_8) }
+          200 -> connection.inputStream.use { BoundedRead.utf8OrNull(it, MAX_MANIFEST_BYTES) }
+            ?: return error("invalid", "El archivo de actualización es demasiado grande")
           404 -> return mapOf("status" to "not_found")
           else -> return error("network", "El servidor respondió $code")
         }
