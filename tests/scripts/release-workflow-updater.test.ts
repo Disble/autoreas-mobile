@@ -93,7 +93,23 @@ describe('publish flow', () => {
 
   it('verifies the published update.json against the generated one, after publishing', () => {
     const afterLatest = publish.slice(publish.indexOf('--latest'));
-    expectInOrder(afterLatest, ['releases/latest/download/update.json', 'release-update-manifest.mjs compare']);
+    expectInOrder(afterLatest, ['releases/latest/download/update.json', 'compare --expected update.json --actual published-update.json']);
+  });
+
+  it('checks the API and the tagged asset before polling the latest URL', () => {
+    const verify = stripCommentLines(readStep(readJobBlock('publish'), 'Published update.json matches the generated one'));
+    expect(verify).toMatch(/GH_TOKEN:/);
+    expectInOrder(verify, [
+      'gh api "repos/$GITHUB_REPOSITORY/releases/latest"',
+      'releases/download/$GITHUB_REF_NAME/update.json',
+      'releases/latest/download/update.json',
+    ]);
+  });
+
+  it('waits up to about ten minutes for the latest URL, because v2.9.0 served a 404 for 105 s', () => {
+    const verify = stripCommentLines(readStep(readJobBlock('publish'), 'Published update.json matches the generated one'));
+    expect(verify).toMatch(/for attempt in \$\(seq 1 20\)/);
+    expect(verify).toMatch(/sleep 30/);
   });
 
   it('pins the repository on every gh call', () => {
