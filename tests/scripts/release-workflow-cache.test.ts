@@ -298,6 +298,21 @@ describe('release cache writer', () => {
     for (const pin of warmerPins) expect(releasePins.has(pin)).toBe(true);
   });
 
+  it('runs byte-identical steps before setup-gradle in the writer and in both release jobs', () => {
+    // Markers in order are not enough: an extra step that writes a Gradle file, or a checkout
+    // option on one job only, would keep the order and still change the hashed file set.
+    const stepsBeforeGradle = (jobSource: string): string[] => {
+      const steps = readSteps(stripCommentLines(jobSource)).map((step) => step.trimEnd());
+      const gradleIndex = steps.findIndex((step) => step.includes('gradle/actions/setup-gradle@'));
+      return steps.slice(0, gradleIndex).filter((step) => !step.includes('Resolve the version this tag declares'));
+    };
+    const writer = stepsBeforeGradle(readJobBlock('warm', WARMER));
+    expect(writer).toHaveLength(4);
+    for (const jobName of GRADLE_JOBS) {
+      expect(stepsBeforeGradle(readJobBlock(jobName))).toEqual(writer);
+    }
+  });
+
   it('warms the release variant for the one architecture a release ships', () => {
     const step = readSteps(stripCommentLines(readJobBlock('warm', WARMER))).find((entry) => entry.includes(':app:assembleRelease'));
     expect(step).toContain('ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a');
