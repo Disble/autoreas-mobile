@@ -17,7 +17,7 @@ Branch: `ci/release-speed` (from `main` a42ee93). Delivery strategy: `ask-on-ris
 
 | ID | Specs | Route | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| T1 | S2, S3 | inline (no writer trigger: one unit, ~100 lines) | done, unmeasured on CI | commit recorded in L5 |
+| T1 | S2, S3 | inline (no writer trigger: one unit, ~100 lines) | done, unmeasured on CI | `1e8cd5f`, hardened in the following commit (L6) |
 | T2 | S4, S5 | pending owner decision on S4 | not started | — |
 | T3 | S6 | blocked by T2 | not started | — |
 | T4 | S7 | pending owner answer | not started | — |
@@ -30,3 +30,4 @@ Branch: `ci/release-speed` (from `main` a42ee93). Delivery strategy: `ask-on-ris
 - **L3** (2026-12-08, owner, verbatim): "Ok, la 1 te acepto. La 2 tengo una pregunta. ¿Eso nos consume algún tipo de cuota? Porque esa sería mi preocupación. Y la punto número 3 es, te lo acepto, pero tienes que garantizarme que la app se va a generar con la misma calidad de siempre."
 - **L4** (2026-12-08) Decisions this feature reopens: C8 (drop `x86`/`x86_64`) was on stand-by in `odd/tasks/build-resource-optimization.md`; a default-branch cache writer was declined on 2026-09-26; the Gradle build cache was kept off for the shipped artifact by design. S2 goes further than C8: it also drops `armeabi-v7a`.
 - **L5** (2026-12-08) T1 written test-first: three new cases in `tests/scripts/release-workflow-cache.test.ts` failed (3 failed, 14 passed), then passed after the workflow change (`tests/scripts`: 7 suites, 132 tests). Side effect to know: with S3, a tag that fails `guard` still runs one build to the end; that build consumes an EAS remote `versionCode`, leaving a gap in the sequence (harmless: the publish check only requires it to grow). Not verified on a runner; the first release after the merge is the measurement.
+- **L6** (2026-12-08) Independent verifier on `1e8cd5f`: S2 and S3 pass; publish never runs with a failed guard (six cases traced); docs carry no false statement. One release-affecting risk, fixed: the architecture guard used `unzip -Z1 "$APK" 'lib/*'`, whose pattern does not cross `/` on every unzip build and whose `cut` yields an empty name for a bare `lib/` directory entry, so a valid APK could fail. The guard now lists every entry and filters `^lib/[^/]+/.`; run against three sample packages: arm64 only with directory entries passes, four architectures fail, no native libraries fail with the guard's own message. Unproven until a real run: that `eas build --local` hands `ORG_GRADLE_PROJECT_reactNativeArchitectures` to Gradle on the runner (it does in the Docker build); the guard fails the release if it does not.

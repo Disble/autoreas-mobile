@@ -246,7 +246,7 @@ describe('release workflow wall time', () => {
       'Checksum',
     ]);
     const abiStep = readSteps(buildJob).find((step) => step.includes('APK ships arm64-v8a and nothing else'));
-    expect(abiStep).toContain("unzip -Z1 \"$APK\" 'lib/*'");
+    expect(abiStep).toContain("unzip -Z1 \"$APK\" | { grep -E '^lib/[^/]+/.' || true; } | cut -d/ -f2 | sort -u");
     expect(abiStep).toContain('if [ "$abis" != "arm64-v8a" ]; then');
     expect(abiStep).toContain('exit 1');
   });

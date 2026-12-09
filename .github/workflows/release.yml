@@ -362,7 +362,11 @@ jobs:
       - name: APK ships arm64-v8a and nothing else
         run: |
           set -euo pipefail
-          abis=$(unzip -Z1 "$APK" 'lib/*' | cut -d/ -f2 | sort -u | paste -sd, -)
+          # Every entry is listed and filtered here, not with an unzip pattern: whether `lib/*`
+          # crosses a `/` depends on the unzip build. `lib/<abi>/<file>` only, so a bare directory
+          # entry cannot add an empty name, and `|| true` lets an APK with no native libraries
+          # reach the error below instead of dying on grep's exit status.
+          abis=$(unzip -Z1 "$APK" | { grep -E '^lib/[^/]+/.' || true; } | cut -d/ -f2 | sort -u | paste -sd, -)
           echo "APK native architectures: $abis"
           if [ "$abis" != "arm64-v8a" ]; then
             echo "::error::the APK carries [$abis]; a release ships arm64-v8a only"
