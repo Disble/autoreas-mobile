@@ -87,6 +87,25 @@ as the non-committal answer, so a gesture can never be read as consent:
 - battery exemption allow/dismiss:
   `src/features/battery-exemption/ui/BatteryExemptionPrompt/BatteryExemptionPrompt.tsx:47`.
 
+- update offer (`src/features/app-update/ui/AppUpdatePrompt/AppUpdatePrompt.tsx`): same close
+  rule, with dragging turned off because its release notes scroll.
+
+Every dialog renders its title and close button through `DialogHeader`
+(`src/components/dialog-header.tsx`): one row, title first, close button at the top end. A bare
+`Dialog.Close` above the title takes a row of its own and pushes the title down (reported on device
+2026-12-09), so no dialog places it that way.
+
+## Update progress (inside the update dialog)
+
+While an update runs, the dialog replaces the release notes with one block on `bg-surface-secondary`:
+the step name in `text-base font-semibold`, then either the percentage with a bar (`bg-default`
+track, `bg-accent` fill) when the download reports a total, or a `Spinner` for a step with no
+measurable progress (verifying, waiting for sync, installing), then "Paso n de 3" and one line that
+says what to expect. A missing permission and a failed update are an inline `Alert` (`warning`,
+`danger`) in the same place. This block exists only in this dialog; it is not a general progress
+component. Release notes render a Markdown subset (headings, bullets, bold, code, link text) and a
+heading is `text-sm`, never larger than the dialog title (`text-lg`). Not observed on a device yet.
+
 ## What this app does not have
 
 Verified absent from `src/`, stated so nobody infers a pattern that is not there:
