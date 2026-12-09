@@ -383,6 +383,7 @@ it does not enforce it. When you change the pipeline, change these together:
 | File | Owns |
 | --- | --- |
 | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | the tag trigger, both jobs and every guard |
+| [`.github/workflows/release-cache.yml`](../.github/workflows/release-cache.yml) | writes, on `main`, the Gradle cache a release reads; no secret, publishes nothing |
 | [`eas.json`](../eas.json) | `appVersionSource: remote` and `production.android.buildType: apk` |
 | [`app.json`](../app.json) | `expo.version`, the single source of the version |
 | [`.claude/skills/mobile-release/SKILL.md`](../.claude/skills/mobile-release/SKILL.md) | the agent-facing copy of this procedure |

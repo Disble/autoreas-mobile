@@ -30,6 +30,23 @@ const WORKFLOW = readFileSync(path.resolve(__dirname, '../../.github/workflows/r
 /** The commit SHA `gradle/actions/setup-gradle` is pinned to, with the version its comment names. */
 const SETUP_GRADLE_STEP = 'gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0';
 
+/** The workflow that writes the Gradle cache on the default branch, where a tag run can read it. */
+const WARMER = readFileSync(path.resolve(__dirname, '../../.github/workflows/release-cache.yml'), 'utf8');
+
+/**
+ * The steps every cache reader and the writer run, in this order, before `setup-gradle`. The basic
+ * provider names an entry after a hash of the Gradle files in the workspace AT THAT STEP and
+ * restores exact matches only, so a job that installs dependencies after it (or not at all) hashes
+ * a different file set and never finds the entry the writer saved.
+ */
+const CACHE_KEY_PREFIX_STEPS = [
+  'actions/checkout@',
+  'oven-sh/setup-bun@',
+  'name: Install dependencies',
+  'actions/setup-java@',
+  'gradle/actions/setup-gradle@',
+] as const;
+
 /** Both jobs that hold a Gradle invocation and therefore a `setup-gradle` step. */
 const GRADLE_JOBS = ['native', 'build'] as const;
 
@@ -159,26 +176,12 @@ describe('release workflow Gradle cache policy', () => {
 
   it('keeps the native job\'s setup-gradle AFTER dependency install, where wrapper validation can see the node_modules wrappers', () => {
     const nativeJob = stripCommentLines(readJobBlock('native'));
-    expectMarkersInOrder(nativeJob, [
-      'actions/checkout@',
-      'oven-sh/setup-bun@',
-      'name: Install dependencies',
-      'actions/setup-java@',
-      'gradle/actions/setup-gradle@',
-      'bun run test:kotlin -- --with-lint',
-    ]);
+    expectMarkersInOrder(nativeJob, [...CACHE_KEY_PREFIX_STEPS, 'bun run test:kotlin -- --with-lint']);
   });
 
   it('keeps the build job\'s setup-gradle before the EAS build it caches downloads for', () => {
     const buildJob = stripCommentLines(readJobBlock('build'));
-    expectMarkersInOrder(buildJob, [
-      'actions/checkout@',
-      'actions/setup-java@',
-      'gradle/actions/setup-gradle@',
-      'oven-sh/setup-bun@',
-      'name: Install dependencies',
-      'bunx eas-cli@23.2.0 build',
-    ]);
+    expectMarkersInOrder(buildJob, [...CACHE_KEY_PREFIX_STEPS, 'bunx eas-cli@23.2.0 build']);
   });
 });
 
@@ -249,5 +252,55 @@ describe('release workflow wall time', () => {
     expect(abiStep).toContain("unzip -Z1 \"$APK\" | { grep -E '^lib/[^/]+/.' || true; } | cut -d/ -f2 | sort -u");
     expect(abiStep).toContain('if [ "$abis" != "arm64-v8a" ]; then');
     expect(abiStep).toContain('exit 1');
+  });
+});
+
+describe('release cache writer', () => {
+  /** Returns every `uses:` reference in a workflow, comment-stripped, as `owner/action@sha # vX`. */
+  function readActionPins(source: string): string[] {
+    return [...stripCommentLines(source).matchAll(/uses:\s*(\S+@[0-9a-f]{40} # v[\d.]+)/g)].map((match) => match[1]);
+  }
+
+  it('runs on the default branch only: on a schedule, on a push to main and by hand', () => {
+    const on = stripCommentLines(readDocumentBlock('on', WARMER));
+    expect(on).toMatch(/schedule:\s*\n\s+- cron: '\d+ \d+ \*\/3 \* \*'/);
+    expect(on).toMatch(/push:\s*\n\s+branches:\s*\n\s+- main\s*\n/);
+    expect(on).toMatch(/^ {2}workflow_dispatch:/m);
+    expect(on).not.toMatch(/tags:|pull_request/);
+  });
+
+  it('holds no secret and no write scope', () => {
+    const configured = stripCommentLines(WARMER);
+    expect(readDocumentBlock('permissions', WARMER)).toMatch(/^\s+contents:\s*read\s*$/m);
+    expect(configured).not.toMatch(/secrets\.|contents:\s*write|EXPO_TOKEN/);
+  });
+
+  it('is the only place that writes the Gradle cache, with the same provider the release reads', () => {
+    const step = stripCommentLines(readSteps(readJobBlock('warm', WARMER)).find((entry) => entry.includes('setup-gradle@')) ?? '');
+    expect(step).toContain(SETUP_GRADLE_STEP);
+    expect(step).toMatch(/cache-provider:\s*basic/);
+    expect(step).toMatch(/cache-read-only:\s*false/);
+  });
+
+  it('reaches setup-gradle through the same steps as both release jobs, so all three compute one cache key', () => {
+    const warmJob = stripCommentLines(readJobBlock('warm', WARMER));
+    expectMarkersInOrder(warmJob, [
+      ...CACHE_KEY_PREFIX_STEPS,
+      'bun run test:kotlin -- --with-lint',
+      './gradlew :app:assembleRelease',
+    ]);
+    for (const jobSource of [warmJob, ...GRADLE_JOBS.map((name) => stripCommentLines(readJobBlock(name)))]) {
+      expect(jobSource).toContain('run: bun install --frozen-lockfile --ignore-scripts');
+    }
+    const releasePins = new Set(readActionPins(WORKFLOW));
+    const warmerPins = readActionPins(WARMER);
+    expect(warmerPins).toHaveLength(4);
+    for (const pin of warmerPins) expect(releasePins.has(pin)).toBe(true);
+  });
+
+  it('warms the release variant for the one architecture a release ships', () => {
+    const step = readSteps(stripCommentLines(readJobBlock('warm', WARMER))).find((entry) => entry.includes(':app:assembleRelease'));
+    expect(step).toContain('ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a');
+    expect(step).toContain('working-directory: android');
   });
 });

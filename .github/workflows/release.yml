@@ -223,11 +223,16 @@ jobs:
       # `cache-read-only: true` is DELIBERATE here, not a typo for the action's write default. A
       # release only ever runs on a pushed tag, GitHub scopes every cache entry to the ref that
       # wrote it, and a tag cannot read another tag's entry -- so an entry written by a release is
-      # unreadable by every later release. Nothing on the default branch writes one either, so
-      # there is no writer this job could ever restore from. v1.7.0 measured exactly that waste:
-      # this job restored 0 entries and then uploaded a 2.32 GB entry nobody can read
-      # (docs/logbooks/build-performance.md, C5). Read-only still restores whenever a matching
-      # entry exists; the write is what is gone, not the read.
+      # unreadable by every later release. v1.7.0 measured exactly that waste: this job restored 0
+      # entries and then uploaded a 2.32 GB entry nobody can read
+      # (docs/logbooks/build-performance.md, C5).
+      #
+      # What a tag CAN read is an entry written on the default branch, and since 2026-12-09
+      # release-cache.yml writes one there (owner decision; odd/tasks/release-speed.md, S4). The
+      # entry is named after a hash of the Gradle files in the workspace when this step runs, and
+      # only an exact match is restored, so the steps above this one must stay the same, in the
+      # same order, as in that workflow and in `build`. With no matching entry this job simply
+      # starts cold, as it always did.
       - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
         with:
           cache-provider: basic
@@ -263,16 +268,21 @@ jobs:
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
+      # Dependencies are installed BEFORE `setup-gradle`, as in `native` and in release-cache.yml:
+      # the cache entry is named after a hash of the Gradle files in the workspace at that step,
+      # node_modules included, and only an exact match is restored.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '17'
 
-      # Same distribution + dependency caching as the native job (C1) -- see its comment for
-      # `cache-provider` and the full reason `cache-read-only` is true. Same measurement applies
-      # to this job: v1.7.0 restored 0 entries here and saved a 1.98 GB tag-scoped entry that no
-      # later tag can read (docs/logbooks/build-performance.md, C5). Until some ref actually writes
-      # an entry this job could restore, `cache-read-only: false` bought nothing and cost upload.
+      # Same dependency caching as the native job -- see its comment for `cache-provider` and for
+      # why this job only reads: the entry is written by release-cache.yml on the default branch.
       #
       # The Gradle BUILD cache (task-output reuse) is deliberately NOT enabled here: reusing a
       # cached task output inside the artifact that actually ships is a separate decision from
@@ -282,11 +292,6 @@ jobs:
         with:
           cache-provider: basic
           cache-read-only: true
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
 
       # The same command the local Docker path runs, on a host that needs none of
       # Docker Desktop's workarounds -- pinned here, where the container still
