@@ -148,11 +148,11 @@ describe('SettingsScreen', () => {
     jest.restoreAllMocks();
   });
 
-  it('R1: muestra la conexión con la PC: host, puerto y deviceId', () => {
+  it('R1: muestra la conexión con Bridge: host, puerto y deviceId', () => {
     render(<SettingsScreen />);
 
     const card = screen.getByTestId('settings-connection-card');
-    expect(within(card).getByText('Conexión con la PC')).toBeTruthy();
+    expect(within(card).getByText('Conexión con Bridge')).toBeTruthy();
     expect(within(card).getByText('192.168.1.77:9876')).toBeTruthy();
     expect(within(card).getByText('bridge-abc')).toBeTruthy();
   });
@@ -164,7 +164,7 @@ describe('SettingsScreen', () => {
     expect(within(card).getByText('Hace 81 días que no hay sync')).toBeTruthy();
     expect(
       within(card).getByText(
-        'Tus 3 cambios siguen guardados en este dispositivo, pero la PC no los ha recibido. ¿Está encendida y en la misma red?',
+        'Tus 3 cambios siguen guardados en este dispositivo, pero Bridge no los ha recibido. ¿Bridge está abierto y en la misma red?',
       ),
     ).toBeTruthy();
     expect(within(card).getByText('Último sync hace 81 días · 3 por enviar')).toBeTruthy();
@@ -174,7 +174,7 @@ describe('SettingsScreen', () => {
     expect(screen.queryByText('Último sync con error')).toBeNull();
     expect(screen.queryByText('Bridge timeout after 10s')).toBeNull();
     expect(screen.queryByText(/192\.168\.1\.10/)).toBeNull();
-    expect(screen.queryByText('Re-emparejar bridge')).toBeNull();
+    expect(screen.queryByText('Re-emparejar Bridge')).toBeNull();
   });
 
   it('R1c: el botón del estado dispara el sync manual existente', () => {
@@ -203,11 +203,11 @@ describe('SettingsScreen', () => {
 
     render(<SettingsScreen />);
 
-    expect(screen.getByText('Sin PC emparejada')).toBeTruthy();
+    expect(screen.getByText('Bridge sin emparejar')).toBeTruthy();
     expect(screen.queryByTestId('settings-connection-card')).toBeNull();
-    expect(screen.getByText('Se activa al emparejar una PC.')).toBeTruthy();
+    expect(screen.getByText('Se activa al emparejar con Bridge.')).toBeTruthy();
 
-    fireEvent.press(screen.getByText('Emparejar PC'));
+    fireEvent.press(screen.getByText('Emparejar con Bridge'));
 
     expect(mockPush).toHaveBeenCalledWith('/setup');
   });
@@ -220,7 +220,7 @@ describe('SettingsScreen', () => {
     fireEvent.press(screen.getByLabelText('Re-emparejar'));
 
     expect(Alert.alert).toHaveBeenCalledWith(
-      'Re-emparejar bridge',
+      'Re-emparejar Bridge',
       expect.stringContaining('Se va a borrar la configuración actual'),
       expect.any(Array)
     );
@@ -305,13 +305,13 @@ describe('SettingsScreen', () => {
     render(<SettingsScreen />);
 
     const card = screen.getByTestId('settings-privacy-card');
-    expect(within(card).getByText('Enviar diagnóstico a la PC')).toBeTruthy();
+    expect(within(card).getByText('Enviar diagnóstico a Bridge')).toBeTruthy();
     expect(
       within(card).getByText(
         'Ayuda a encontrar fallas de sync sin conectar el cable. Solo viajan códigos y contadores: ningún título, ruta ni dato tuyo.',
       ),
     ).toBeTruthy();
-    expect(within(card).getByLabelText('Enviar diagnóstico a la PC')).toBeTruthy();
+    expect(within(card).getByLabelText('Enviar diagnóstico a Bridge')).toBeTruthy();
   });
 
   it('muestra la tarjeta de actualizaciones después de la de privacidad', () => {

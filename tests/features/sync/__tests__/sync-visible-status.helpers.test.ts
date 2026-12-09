@@ -95,7 +95,7 @@ describe('sync-visible-status.helpers', () => {
       expect(derive({ connectionStatus: 'syncing', pendingOpsCount: 2 })).toEqual({
         chipLabel: 'Sincronizando',
         kind: 'syncing',
-        description: 'Enviando tus cambios a la PC.',
+        description: 'Enviando tus cambios a Bridge.',
         title: 'Sincronizando',
         tone: 'accent',
       });
@@ -115,7 +115,7 @@ describe('sync-visible-status.helpers', () => {
 
     it('reports an up-to-date catalog without recency when there is no prior sync', () => {
       expect(derive({ connectionStatus: 'online' }).description).toBe(
-        'Todo lo que cambiaste ya está en la PC.',
+        'Todo lo que cambiaste ya está en Bridge.',
       );
     });
 
@@ -130,8 +130,8 @@ describe('sync-visible-status.helpers', () => {
         chipLabel: 'Envío rechazado',
         kind: 'rejected',
         description:
-          'La PC respondió, pero rechazó el envío. Tus cambios siguen guardados en este dispositivo.',
-        title: 'La PC no aceptó tus cambios',
+          'Bridge respondió, pero rechazó el envío. Tus cambios siguen guardados en este dispositivo.',
+        title: 'Bridge no aceptó tus cambios',
         tone: 'danger',
       });
     });
@@ -145,8 +145,8 @@ describe('sync-visible-status.helpers', () => {
         chipLabel: 'Modo local',
         kind: 'local',
         description:
-          'La app funciona igual con tu catálogo en este dispositivo. Empareja una PC para tener una copia allí.',
-        title: 'Sin PC emparejada',
+          'La app funciona igual con tu catálogo en este dispositivo. Empareja con Bridge para tener una copia allí.',
+        title: 'Bridge sin emparejar',
         tone: 'default',
       });
     });
@@ -175,7 +175,7 @@ describe('sync-visible-status.helpers', () => {
 
     it('says the PC has not answered yet when nothing is pending and there was never a sync', () => {
       expect(derive({}).description).toBe(
-        'La PC todavía no respondió.',
+        'Bridge todavía no respondió.',
       );
     });
 
@@ -185,7 +185,7 @@ describe('sync-visible-status.helpers', () => {
       ).toEqual({
         chipLabel: 'Modo local',
         kind: 'local',
-        description: 'Empareja una PC para tener una copia allí.',
+        description: 'Empareja con Bridge para tener una copia allí.',
         title: '2 cambios guardados en este dispositivo',
         tone: 'default',
       });
@@ -224,11 +224,11 @@ describe('sync-visible-status.helpers', () => {
       expect(
         derive({ lastSyncAt: NOW.getTime() - (72 * HOUR_MS - 1), pendingOpsCount: 3 }),
       ).toEqual({
-        chipLabel: 'Esperando a la PC',
+        chipLabel: 'Esperando a Bridge',
         kind: 'waiting',
         description:
-          'Tienes 3 cambios guardados en este dispositivo. Se enviarán solos cuando la PC esté encendida.',
-        title: 'Esperando a la PC',
+          'Tienes 3 cambios guardados en este dispositivo. Se enviarán solos cuando Bridge esté disponible.',
+        title: 'Esperando a Bridge',
         tone: 'default',
       });
     });
@@ -236,17 +236,17 @@ describe('sync-visible-status.helpers', () => {
     it('waits calmly when one change is pending and there was never a sync', () => {
       expect(derive({ pendingOpsCount: 1 })).toMatchObject({
         description:
-          'Tienes 1 cambio guardado en este dispositivo. Se enviará solo cuando la PC esté encendida.',
+          'Tienes 1 cambio guardado en este dispositivo. Se enviará solo cuando Bridge esté disponible.',
         tone: 'default',
       });
     });
 
     it('warns once a pending backlog reaches 72 hours without a sync', () => {
       expect(derive({ lastSyncAt: NOW.getTime() - 72 * HOUR_MS, pendingOpsCount: 2 })).toEqual({
-        chipLabel: 'Esperando a la PC',
+        chipLabel: 'Esperando a Bridge',
         kind: 'stale',
         description:
-          'Tus 2 cambios siguen guardados en este dispositivo, pero la PC no los ha recibido. ¿Está encendida y en la misma red?',
+          'Tus 2 cambios siguen guardados en este dispositivo, pero Bridge no los ha recibido. ¿Bridge está abierto y en la misma red?',
         title: 'Hace 3 días que no hay sync',
         tone: 'warning',
       });
@@ -258,7 +258,7 @@ describe('sync-visible-status.helpers', () => {
       expect(status.tone).toBe('warning');
       expect(status.title).toBe('Hace 30 días que no hay sync');
       expect(status.description).toBe(
-        'Tu cambio sigue guardado en este dispositivo, pero la PC no lo ha recibido. ¿Está encendida y en la misma red?',
+        'Tu cambio sigue guardado en este dispositivo, pero Bridge no lo ha recibido. ¿Bridge está abierto y en la misma red?',
       );
     });
   });

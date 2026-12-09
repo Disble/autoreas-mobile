@@ -105,8 +105,8 @@ function deriveNoPendingSyncStatus(facts: SyncVisibleStatusFacts, now: Date): Sy
       chipLabel: 'Modo local',
       kind: 'local',
       description:
-        'La app funciona igual con tu catálogo en este dispositivo. Empareja una PC para tener una copia allí.',
-      title: 'Sin PC emparejada',
+        'La app funciona igual con tu catálogo en este dispositivo. Empareja con Bridge para tener una copia allí.',
+      title: 'Bridge sin emparejar',
       tone: 'default',
     };
   }
@@ -122,7 +122,7 @@ function deriveNoPendingSyncStatus(facts: SyncVisibleStatusFacts, now: Date): Sy
   }
 
   const lastSyncRecency = formatLastSyncRecency(facts.lastSyncAt, now);
-  let description = 'La PC todavía no respondió.';
+  let description = 'Bridge todavía no respondió.';
 
   if (lastSyncRecency) {
     description = `Último sync ${lastSyncRecency}.`;
@@ -147,13 +147,13 @@ function deriveStaleBacklogStatus(pendingOpsCount: number, elapsedMilliseconds: 
   const daysSinceLastSync = Math.floor(elapsedMilliseconds / SYNC_VISIBLE_STATUS_DAY_MS);
   const backlogPhrase =
     pendingOpsCount === 1
-      ? 'Tu cambio sigue guardado en este dispositivo, pero la PC no lo ha recibido.'
-      : `Tus ${pendingOpsCount} cambios siguen guardados en este dispositivo, pero la PC no los ha recibido.`;
+      ? 'Tu cambio sigue guardado en este dispositivo, pero Bridge no lo ha recibido.'
+      : `Tus ${pendingOpsCount} cambios siguen guardados en este dispositivo, pero Bridge no los ha recibido.`;
 
   return {
-    chipLabel: 'Esperando a la PC',
+    chipLabel: 'Esperando a Bridge',
     kind: 'stale',
-    description: `${backlogPhrase} ¿Está encendida y en la misma red?`,
+    description: `${backlogPhrase} ¿Bridge está abierto y en la misma red?`,
     title: `Hace ${daysSinceLastSync} días que no hay sync`,
     tone: 'warning',
   };
@@ -172,7 +172,7 @@ function derivePendingSyncStatus(facts: SyncVisibleStatusFacts, now: Date): Sync
     return {
       chipLabel: 'Modo local',
       kind: 'local',
-      description: 'Empareja una PC para tener una copia allí.',
+      description: 'Empareja con Bridge para tener una copia allí.',
       title: `${savedChanges} en este dispositivo`,
       tone: 'default',
     };
@@ -209,12 +209,12 @@ function derivePendingSyncStatus(facts: SyncVisibleStatusFacts, now: Date): Sync
   }
 
   return {
-    chipLabel: 'Esperando a la PC',
+    chipLabel: 'Esperando a Bridge',
     kind: 'waiting',
     description: `Tienes ${savedChanges} en este dispositivo. ${willBeSent} ${
       pendingOpsCount === 1 ? 'solo' : 'solos'
-    } cuando la PC esté encendida.`,
-    title: 'Esperando a la PC',
+    } cuando Bridge esté disponible.`,
+    title: 'Esperando a Bridge',
     tone: 'default',
   };
 }
@@ -232,7 +232,7 @@ export function deriveVisibleSyncStatus(
     return {
       chipLabel: 'Sincronizando',
       kind: 'syncing',
-      description: 'Enviando tus cambios a la PC.',
+      description: 'Enviando tus cambios a Bridge.',
       title: 'Sincronizando',
       tone: 'accent',
     };
@@ -246,7 +246,7 @@ export function deriveVisibleSyncStatus(
       kind: 'synced',
       description: lastSyncRecency
         ? `Último sync ${lastSyncRecency}.`
-        : 'Todo lo que cambiaste ya está en la PC.',
+        : 'Todo lo que cambiaste ya está en Bridge.',
       title: 'Al día',
       tone: 'success',
     };
@@ -257,8 +257,8 @@ export function deriveVisibleSyncStatus(
       chipLabel: 'Envío rechazado',
       kind: 'rejected',
       description:
-        'La PC respondió, pero rechazó el envío. Tus cambios siguen guardados en este dispositivo.',
-      title: 'La PC no aceptó tus cambios',
+        'Bridge respondió, pero rechazó el envío. Tus cambios siguen guardados en este dispositivo.',
+      title: 'Bridge no aceptó tus cambios',
       tone: 'danger',
     };
   }
