@@ -323,9 +323,9 @@ describe('AnimeListScreenView', () => {
       syncStatus: {
         actionLabel: null,
         chipLabel: 'Envío rechazado',
-        description: 'La PC respondió, pero rechazó el envío.',
+        description: 'Bridge respondió, pero rechazó el envío.',
         kind: 'rejected',
-        title: 'La PC no aceptó tus cambios',
+        title: 'Bridge no aceptó tus cambios',
         tone: 'danger',
       },
     });
@@ -333,7 +333,7 @@ describe('AnimeListScreenView', () => {
     const { getByTestId } = render(<AnimeListScreenView model={props} />);
     const column = within(getByTestId('anime-list-column'));
 
-    expect(column.getByText('La PC no aceptó tus cambios')).toBeTruthy();
+    expect(column.getByText('Bridge no aceptó tus cambios')).toBeTruthy();
     expect(column.getByTestId('heroui-alert')).toBeTruthy();
   });
 
@@ -341,10 +341,10 @@ describe('AnimeListScreenView', () => {
     const props = buildProps({
       syncStatus: {
         actionLabel: 'Revisar conexión',
-        chipLabel: 'Esperando a la PC',
+        chipLabel: 'Esperando a Bridge',
         description: 'Tienes 2 cambios guardados en este dispositivo.',
         kind: 'waiting',
-        title: 'Esperando a la PC',
+        title: 'Esperando a Bridge',
         tone: 'default',
       },
     });
@@ -360,7 +360,7 @@ describe('AnimeListScreenView', () => {
       handleOpenSettings,
       syncStatus: {
         actionLabel: 'Revisar conexión',
-        chipLabel: 'Esperando a la PC',
+        chipLabel: 'Esperando a Bridge',
         description: 'Tus cambios siguen guardados en este dispositivo.',
         kind: 'stale',
         title: 'Hace 3 días que no hay sync',

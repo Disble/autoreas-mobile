@@ -243,8 +243,8 @@ describe("anime-list-screen helpers", () => {
       );
 
       expect(status.tone).toBe("default");
-      expect(status.chipLabel).toBe("Esperando a la PC");
-      expect(status.title).toBe("Esperando a la PC");
+      expect(status.chipLabel).toBe("Esperando a Bridge");
+      expect(status.title).toBe("Esperando a Bridge");
       expect(status.actionLabel).toBe("Revisar conexión");
     });
 
@@ -262,7 +262,7 @@ describe("anime-list-screen helpers", () => {
 
       expect(status.tone).toBe("warning");
       expect(status.title).toBe("Hace 6 días que no hay sync");
-      expect(status.description).toContain("la PC no los ha recibido");
+      expect(status.description).toContain("Bridge no los ha recibido");
       expect(status.actionLabel).toBe("Revisar conexión");
     });
 
@@ -295,7 +295,7 @@ describe("anime-list-screen helpers", () => {
       );
 
       expect(status.chipLabel).toBe("Modo local");
-      expect(status.actionLabel).toBe("Emparejar PC");
+      expect(status.actionLabel).toBe("Emparejar con Bridge");
     });
   });
 
@@ -324,9 +324,9 @@ describe("anime-list-screen helpers", () => {
         pendingOpsCount: 1,
       });
 
-      expect(feedback.label).toBe("No se pudo contactar a la PC.");
+      expect(feedback.label).toBe("No se pudo contactar a Bridge.");
       expect(feedback.description).toBe(
-        "Tus cambios siguen guardados en este dispositivo. Se enviarán solos cuando la PC esté encendida.",
+        "Tus cambios siguen guardados en este dispositivo. Se enviarán solos cuando Bridge esté disponible.",
       );
     });
   });

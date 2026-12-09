@@ -198,8 +198,8 @@ describe("useAnimeListScreen", () => {
     expect(mockToastShow).toHaveBeenCalledWith(
       expect.objectContaining({
         description:
-          'Tus cambios siguen guardados en este dispositivo. Se enviarán solos cuando la PC esté encendida.',
-        label: 'No se pudo contactar a la PC.',
+          'Tus cambios siguen guardados en este dispositivo. Se enviarán solos cuando Bridge esté disponible.',
+        label: 'No se pudo contactar a Bridge.',
         variant: "warning",
       }),
     );
@@ -337,7 +337,7 @@ describe("useAnimeListScreen", () => {
     const { result } = renderHook(() => useAnimeListScreen({}));
 
     expect(result.current.syncStatus.chipLabel).toBe("Modo local");
-    expect(result.current.syncStatus.actionLabel).toBe("Emparejar PC");
+    expect(result.current.syncStatus.actionLabel).toBe("Emparejar con Bridge");
   });
 
   it("expone el refresh manual como deshabilitado mientras sync ya está en progreso", () => {

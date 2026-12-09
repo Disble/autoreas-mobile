@@ -45,7 +45,7 @@ export function useSettingsScreenActions({
 
   const handleRePair = useCallback(() => {
     Alert.alert(
-      'Re-emparejar bridge',
+      'Re-emparejar Bridge',
       'Se va a borrar la configuración actual y volverás al setup. ¿Quieres continuar?',
       [
         {

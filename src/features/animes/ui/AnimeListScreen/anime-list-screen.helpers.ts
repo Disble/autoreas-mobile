@@ -132,9 +132,9 @@ export function buildRefreshFailureFeedback(
   }
 
   return {
-    label: 'No se pudo contactar a la PC.',
+    label: 'No se pudo contactar a Bridge.',
     description:
-      'Tus cambios siguen guardados en este dispositivo. Se enviarán solos cuando la PC esté encendida.',
+      'Tus cambios siguen guardados en este dispositivo. Se enviarán solos cuando Bridge esté disponible.',
   };
 }
 

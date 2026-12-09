@@ -35,7 +35,7 @@ function visibleFor(native: SyncRuntimeReachabilityEvidence | null, pendingOpsCo
   );
 }
 
-describe('bridge reachability (ADR 009 R-9): no "Esperando a la PC" while the bridge is reachable', () => {
+describe('bridge reachability (ADR 009 R-9): no "Esperando a Bridge" while the bridge is reachable', () => {
   let now: jest.SpyInstance<number, []>;
 
   beforeEach(() => {
@@ -77,7 +77,7 @@ describe('bridge reachability (ADR 009 R-9): no "Esperando a la PC" while the br
     expect(visibleFor(null, 1).title).toBe('Bridge conectado');
   });
 
-  it('F3: an online cycle with work still counted pending never reads "Esperando a la PC"', () => {
+  it('F3: an online cycle with work still counted pending never reads "Esperando a Bridge"', () => {
     const attempt = beginSyncConnectionAttempt();
     markSyncConnectionSucceeded(attempt, 3_000);
 
@@ -94,7 +94,7 @@ describe('bridge reachability (ADR 009 R-9): no "Esperando a la PC" while the br
     expect(visibleFor({ lastAttemptAt: 6_000, lastSuccessAt: 6_000 }, 1).chipLabel).toBe('Por enviar');
   });
 
-  it('F5: a reachable bridge with a stale backlog is not "Esperando a la PC" either', () => {
+  it('F5: a reachable bridge with a stale backlog is not "Esperando a Bridge" either', () => {
     const attempt = beginSyncConnectionAttempt();
     markSyncConnectionPending(attempt, 4_000);
 
@@ -132,7 +132,7 @@ describe('bridge reachability (ADR 009 R-9): no "Esperando a la PC" while the br
       markSyncConnectionFailed(attempt, UNREACHABLE);
 
       expect(resolveNow()).toBe('unreachable');
-      expect(visibleFor(null, 1)).toMatchObject({ chipLabel: 'Esperando a la PC', title: 'Esperando a la PC' });
+      expect(visibleFor(null, 1)).toMatchObject({ chipLabel: 'Esperando a Bridge', title: 'Esperando a Bridge' });
     });
 
     it('G2: new work after an unreachable failure still waits', () => {
@@ -141,7 +141,7 @@ describe('bridge reachability (ADR 009 R-9): no "Esperando a la PC" while the br
       invalidateSyncConnectionOnline();
 
       expect(resolveNow()).toBe('idle');
-      expect(visibleFor(null, 1).chipLabel).toBe('Esperando a la PC');
+      expect(visibleFor(null, 1).chipLabel).toBe('Esperando a Bridge');
     });
 
     it('G3: a native success older than the JS unreachable failure is stale', () => {
@@ -160,7 +160,7 @@ describe('bridge reachability (ADR 009 R-9): no "Esperando a la PC" while the br
 
     it('G5: with no JS exchange yet, an old native success is not trusted', () => {
       expect(resolveNow({ lastAttemptAt: 6_000, lastSuccessAt: 6_000 })).toBe('idle');
-      expect(visibleFor({ lastAttemptAt: 6_000, lastSuccessAt: 6_000 }, 1).chipLabel).toBe('Esperando a la PC');
+      expect(visibleFor({ lastAttemptAt: 6_000, lastSuccessAt: 6_000 }, 1).chipLabel).toBe('Esperando a Bridge');
     });
 
     it('G6: unpairing forgets the bridge, so a new pairing starts unknown', () => {

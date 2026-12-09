@@ -29,7 +29,7 @@ export const ANIME_LIST_SCREEN_MAX_ROWS_PER_BATCH = 4;
 /** Provides the shared anime list screen sync settings action label value. */
 export const ANIME_LIST_SCREEN_SYNC_SETTINGS_ACTION_LABEL = 'Revisar conexión';
 /** Provides the shared anime list screen sync pair action label value. */
-export const ANIME_LIST_SCREEN_SYNC_PAIR_ACTION_LABEL = 'Emparejar PC';
+export const ANIME_LIST_SCREEN_SYNC_PAIR_ACTION_LABEL = 'Emparejar con Bridge';
 
 /** Width of each fixed side column of the bar, by layout: wide enough for two 44 pt buttons. */
 export const ANIME_LIST_SCREEN_HEADER_SIDE_WIDTH = { phone: 96, tablet: 240 } as const;
