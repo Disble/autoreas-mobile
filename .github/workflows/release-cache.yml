@@ -1,0 +1,81 @@
+name: Release cache
+
+# Writes the Gradle cache a release reads. A release runs on a pushed tag, GitHub scopes every
+# cache entry to the ref that wrote it, and a tag cannot read another tag's entry -- but any run
+# can read an entry written on the default branch. This workflow is that writer, and the only
+# one: release.yml stays read-only (docs/logbooks/build-performance.md, C5, and
+# odd/tasks/release-speed.md, S4).
+#
+# Why three triggers:
+#   - schedule: GitHub deletes an entry nobody has read for 7 days, and `main` is only pushed at
+#     release time, weeks apart. A run every third day restores the entry, which counts as a read.
+#   - push to main: a release changes dependencies now and then; the entry for the new set is
+#     written while that release builds, so the next one finds it.
+#   - workflow_dispatch: to write or check the entry by hand.
+# Only `push`, `schedule` and `workflow_dispatch` (among a few others) may write a cache in the
+# default branch's scope; a pull request cannot, which is what keeps the entry trustworthy.
+#
+# It costs nothing: the repository is public, so standard runner minutes are free, and the entry
+# counts against the 10 GB of cache storage every repository includes. It holds no secret and
+# never talks to Expo, so it cannot publish, sign or consume a build number.
+on:
+  schedule:
+    - cron: '23 6 */3 * *'
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-cache
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    name: Write the Gradle cache a release reads
+    runs-on: ubuntu-24.04
+    steps:
+      # THE ORDER OF THESE FIVE STEPS IS THE CACHE KEY. The basic provider names the entry after a
+      # hash of the Gradle files present in the workspace when `setup-gradle` runs
+      # (`**/*.gradle*`, wrapper properties) and restores exact matches only. release.yml's
+      # `native` and `build` jobs run the same five steps in the same order, so all three hash the
+      # same files: the repository's own plus every Gradle file `bun install` puts in node_modules.
+      # A dependency bump therefore changes the key, and this workflow writes the new entry.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # `cache-read-only: false` is spelled out: it is this workflow's whole purpose, and the
+      # action would otherwise decide by branch name. An entry is saved only when none was
+      # restored; on a hit the action skips the upload and the restore itself keeps it alive.
+      - uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
+        with:
+          cache-provider: basic
+          cache-read-only: false
+
+      # What release.yml's `native` job runs, so the entry holds what it downloads (Robolectric's
+      # native runtime among it, the download Maven Central throttled three times on v2.9.1) and
+      # the task outputs its `--build-cache` reuses. It also generates android/ for the next step.
+      - name: Kotlin unit tests + Android lint, as the release's native gate runs them
+        run: bun run test:kotlin -- --with-lint
+
+      # What release.yml's `build` job runs through EAS, without EAS: the same Gradle task for the
+      # same single architecture, signed with the template's debug key and never uploaded. Its
+      # purpose is the downloads it leaves in the Gradle home, not the APK.
+      - name: Assemble the release variant, as the release's build does
+        working-directory: android
+        env:
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
+          NODE_ENV: production
+        run: ./gradlew :app:assembleRelease --console=plain

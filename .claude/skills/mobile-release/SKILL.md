@@ -175,6 +175,8 @@ Do these once, on `dev`, regardless of which path ships the build.
 - `autoreas-mobile-X.Y.Z-android.apk` (~132 MiB on 1.0.0)
 - `SHA256SUMS-android.txt`
 
+The APK carries **`arm64-v8a` only** since 2026-12-08 (owner decision): the other three ABIs cost about 9.7 of the 26 Gradle minutes on v2.9.0. A guard in `build` fails the release if the APK carries anything else. 32-bit devices and PC emulators need a local build (`AUTOREAS_ANDROID_ABIS`).
+
 Android only. There is no iOS profile in `eas.json` and no Apple account wired to
 this project.
 
@@ -183,7 +185,7 @@ Gradle. The workflow is four jobs: `guard` (fails inside about a minute or two w
 it is going to fail — version/changelog/ancestor checks, typecheck, test, and the
 C2 decision below; this is the whole reason it is a separate job) → `native`
 (Kotlin unit tests + Android lint) and `build` (the EAS release build and every
-artifact guard) **in parallel**, both gated only on `guard` → `publish` (the only
+artifact guard) **in parallel**, `native` gated on `guard`, `build` gated on nothing since 2026-12-08 (it starts together with `guard`; `publish` still requires `guard` to have succeeded) → `publish` (the only
 job with `contents: write`; downloads what `build` and `guard` produced and
 publishes). `native` and `build` running in parallel, instead of serialized as they
 used to be, is what keeps the native gate's ~8 minutes off the release's critical
@@ -261,8 +263,7 @@ one.
    docker compose -f docker-compose.eas.yml run --rm eas-build production
    ```
    The container is tuned for fast test builds: one native ABI by default and no
-   `lintVitalAnalyzeRelease`. For the ABI options — including the universal-ABI command a
-   rehearsal that must match the CI release needs — and the full configuration reference, see
+   `lintVitalAnalyzeRelease`. For the ABI options — including the universal-ABI command — and the full configuration reference, see
    `docs/local-android-build.md` ("Configuration reference" and "Which ABI do I need?"). lintVital
    still only runs in CI.
 8. Confirm the artifact is an APK and reports the version you expect. Do not trust
@@ -359,8 +360,13 @@ from rewriting the host's Git hooks; GitHub Actions exports it for free.
   exists. Both settings are set in the `native` and `build` jobs, and `native` keeps its
   `setup-gradle` step **after** `Install dependencies` so wrapper validation sees the
   `node_modules` wrapper jars (the v1.7.0 log shows it validating exactly those). Do not
-  "fix" `cache-read-only: true` back to `false` without a writer a release can actually
-  read. Verify both defaults against the exact pinned SHA's own
+  "fix" `cache-read-only: true` back to `false`: a release still must not write. Since 2026-12-09 the
+  writer a release can read exists -- `.github/workflows/release-cache.yml` runs on `main` (every third
+  day, on a push to `main`, or by hand) and saves the entry on the default branch, which any tag run may
+  restore. The basic provider names the entry after a hash of the Gradle files in the workspace **when
+  `setup-gradle` runs** and restores exact matches only, so `native`, `build` and that workflow must
+  keep the same steps in the same order before it (checkout, setup-bun, install, setup-java). A
+  dependency bump changes the key: that release starts cold and the push to `main` writes the new entry. Verify both defaults against the exact pinned SHA's own
   `setup-gradle/action.yml` (`gh api repos/gradle/actions/contents/setup-gradle/action.yml?ref=<sha>`)
   before trusting either one from memory or an older version's docs.
 
