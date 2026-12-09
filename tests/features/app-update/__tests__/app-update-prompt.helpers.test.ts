@@ -5,6 +5,7 @@ import type {
 } from "../../../../src/features/app-update/app-update.types";
 import {
   buildAppUpdatePromptView,
+  parseReleaseNotes,
   toProgressPercent,
 } from "../../../../src/features/app-update/ui/AppUpdatePrompt/app-update-prompt.helpers";
 
@@ -50,10 +51,17 @@ describe("buildAppUpdatePromptView", () => {
     expect(buildAppUpdatePromptView(stateWith({ phase: "available" }))).toEqual(
       {
         title: "Nueva versión 2.9.0 disponible",
-        notes: "Mejoras",
+        noteBlocks: [
+          {
+            id: "b0",
+            kind: "paragraph",
+            spans: [{ id: "b0s0", text: "Mejoras", style: "plain" }],
+          },
+        ],
         importantNote: null,
-        statusLine: null,
-        progressPercent: null,
+        progress: null,
+        notice: null,
+        dismissLabel: "Más tarde",
         primaryAction: { kind: "update", label: "Actualizar" },
       },
     );
@@ -67,7 +75,7 @@ describe("buildAppUpdatePromptView", () => {
     ).toMatch(/importante/);
   });
 
-  it("shows progress and no button while downloading", () => {
+  it("shows a measured progress step and no button or notes while downloading", () => {
     const view = buildAppUpdatePromptView(
       stateWith({
         phase: "downloading",
@@ -75,10 +83,43 @@ describe("buildAppUpdatePromptView", () => {
       }),
     );
     expect(view).toMatchObject({
-      statusLine: "Descargando la versión 2.9.0…",
-      progressPercent: 50,
+      noteBlocks: [],
+      notice: null,
+      dismissLabel: "Ocultar",
       primaryAction: null,
+      progress: {
+        label: "Descargando la versión 2.9.0",
+        stepLabel: "Paso 1 de 3",
+        percent: 50,
+        barValue: { min: 0, max: 100, now: 50 },
+        fillStyle: { width: "50%" },
+      },
     });
+  });
+
+  it("has no measurable progress before the first download event", () => {
+    expect(
+      buildAppUpdatePromptView(stateWith({ phase: "downloading" }))?.progress,
+    ).toMatchObject({ percent: null, barValue: null, fillStyle: null });
+  });
+
+  it.each([
+    ["verifying", "Verificando la descarga", "Paso 2 de 3"],
+    ["waiting_for_sync", "Esperando a la sincronización", "Paso 3 de 3"],
+    ["installing", "Instalando", "Paso 3 de 3"],
+  ] as const)("names the %s step without a percentage", (phase, label, stepLabel) => {
+    expect(
+      buildAppUpdatePromptView(
+        stateWith({ phase, progress: { downloadedBytes: 10, totalBytes: 10 } }),
+      )?.progress,
+    ).toMatchObject({ label, stepLabel, percent: null, barValue: null, fillStyle: null });
+  });
+
+  it("tells the user the app closes when the install finishes", () => {
+    expect(
+      buildAppUpdatePromptView(stateWith({ phase: "installing" }))?.progress
+        ?.detail,
+    ).toMatch(/se cerrará/);
   });
 
   it("offers the permission setting when the permission is missing", () => {
@@ -89,9 +130,11 @@ describe("buildAppUpdatePromptView", () => {
       kind: "open_permission",
       label: "Abrir ajustes",
     });
-    expect(view?.statusLine).toMatch(
-      /Permite instalar actualizaciones desde Autoreas/,
-    );
+    expect(view?.notice).toEqual({
+      tone: "warning",
+      text: "Permite instalar actualizaciones desde Autoreas para continuar.",
+    });
+    expect(view?.progress).toBeNull();
   });
 
   it("offers a retry with the failure copy after an update error", () => {
@@ -106,6 +149,48 @@ describe("buildAppUpdatePromptView", () => {
       kind: "update",
       label: "Reintentar",
     });
-    expect(view?.statusLine).toMatch(/Auto Blocker/);
+    expect(view?.notice?.tone).toBe("danger");
+    expect(view?.notice?.text).toMatch(/Auto Blocker/);
+    expect(view?.dismissLabel).toBe("Más tarde");
+  });
+});
+
+describe("parseReleaseNotes", () => {
+  it("reads headings, bullets and paragraphs and skips blank lines", () => {
+    expect(
+      parseReleaseNotes("Intro line\n\n### Fixed\n\n- One\n* Two\n").map(
+        (block) => [block.kind, block.spans.map((span) => span.text).join("")],
+      ),
+    ).toEqual([
+      ["paragraph", "Intro line"],
+      ["heading", "Fixed"],
+      ["bullet", "One"],
+      ["bullet", "Two"],
+    ]);
+  });
+
+  it("splits bold and code spans and keeps only the text of a link", () => {
+    expect(
+      parseReleaseNotes("- A **bold** and `code` [link](https://x.y) end")[0]
+        ?.spans.map((span) => [span.text, span.style]),
+    ).toEqual([
+      ["A ", "plain"],
+      ["bold", "bold"],
+      [" and ", "plain"],
+      ["code", "code"],
+      [" link end", "plain"],
+    ]);
+  });
+
+  it("keeps an unclosed marker as plain text and gives every part a unique id", () => {
+    const blocks = parseReleaseNotes("Half **open\n- `a` b");
+    expect(blocks[0]?.spans).toEqual([
+      { id: "b0s0", text: "Half **open", style: "plain" },
+    ]);
+    expect(blocks[1]?.spans.map((span) => span.id)).toEqual(["b1s0", "b1s1"]);
+  });
+
+  it("is empty for empty notes", () => {
+    expect(parseReleaseNotes("  \n")).toEqual([]);
   });
 });

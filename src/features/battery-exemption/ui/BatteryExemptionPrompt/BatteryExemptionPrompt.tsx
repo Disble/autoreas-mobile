@@ -1,5 +1,6 @@
 import { Button, cn, Dialog } from 'heroui-native';
 import { View } from 'react-native';
+import { DialogHeader } from '../../../../components/dialog-header';
 import type { BatteryExemptionPromptContentProps } from './battery-exemption-prompt.types';
 import { useBatteryExemptionPrompt } from './use-battery-exemption-prompt';
 
@@ -25,9 +26,8 @@ function BatteryExemptionPromptContent(props: Readonly<BatteryExemptionPromptCon
 
   return (
     <Dialog.Content className={cn('w-full max-w-md self-center')}>
-      <Dialog.Close variant="ghost" />
       <View className={cn('mb-5 gap-1.5')}>
-        <Dialog.Title>{copy.title}</Dialog.Title>
+        <DialogHeader title={copy.title} />
         <Dialog.Description>{copy.description}</Dialog.Description>
       </View>
       <BatteryExemptionPromptActions copy={copy} onAllow={onAllow} onDismiss={onDismiss} />

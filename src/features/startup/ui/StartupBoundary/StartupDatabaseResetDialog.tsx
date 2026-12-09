@@ -1,5 +1,6 @@
 import { Button, cn, Dialog } from 'heroui-native';
 import { View } from 'react-native';
+import { DialogHeader } from '../../../../components/dialog-header';
 import type { StartupDatabaseResetDialogProps } from './startup-boundary.types';
 import type { StartupResetConfirmation } from '../../recovery/recovery.types';
 
@@ -41,9 +42,8 @@ function StartupDatabaseResetContent(
 
   return (
     <Dialog.Content className={cn('w-full max-w-md self-center')}>
-      <Dialog.Close variant="ghost" />
       <View className={cn('mb-5 gap-1.5')}>
-        <Dialog.Title>{confirmation.title}</Dialog.Title>
+        <DialogHeader title={confirmation.title} />
         <Dialog.Description>{confirmation.description}</Dialog.Description>
       </View>
       <StartupDatabaseResetActions

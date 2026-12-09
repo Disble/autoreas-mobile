@@ -16,9 +16,16 @@ minimum Bridge version says so explicitly under its heading.
 
 ## [Unreleased]
 
+## [2.9.2] — 2026-12-09
+
+Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.
+
 ### Changed
 
-- La app publicada ahora es solo para dispositivos de 64 bits (arm64), que son las tablets y teléfonos actuales, y la descarga pesa menos. Ya no se instala en teléfonos antiguos de 32 bits ni en emuladores de PC.
+- The update dialog shows each step of an update (download, verification, install) as its own block with a progress bar and percentage, instead of a small line of text at the bottom.
+- Release notes in the update dialog are rendered with their headings, bullets and bold text instead of raw Markdown symbols, and scroll when they are long.
+- The title and the close button of every dialog now share one row.
+- The published app is now built for 64-bit devices only (arm64), which covers current tablets and phones, and the download is smaller. It no longer installs on old 32-bit phones or on PC emulators.
 
 ## [2.9.1] — 2026-12-08
 
@@ -26,11 +33,11 @@ Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; c
 
 ### Changed
 
-- La app llama "Bridge" a la aplicación de escritorio en todos sus textos, en lugar de "PC". Por ejemplo, "Esperando a Bridge", "Conexión con Bridge" y "Emparejar con Bridge".
+- The app calls the desktop application "Bridge" everywhere in its text, instead of "PC". For example, "Esperando a Bridge", "Conexión con Bridge" and "Emparejar con Bridge".
 
 ### Internal
 
-- La publicación ya no se marca como fallida cuando GitHub tarda unos minutos en mostrar la versión nueva como la más reciente.
+- A release is no longer marked as failed when GitHub takes a few minutes to show the new version as the latest one.
 
 ## [2.9.0] — 2026-12-08
 
@@ -38,17 +45,17 @@ Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; c
 
 ### Added
 
-- La app busca sola si hay una versión nueva y muestra un aviso con el botón "Actualizar". La descarga, comprueba que la versión sea auténtica y la instala sin tener que buscar el archivo a mano. Esta versión todavía hay que instalarla a mano una vez; las siguientes ya llegan desde la app.
-- En Ajustes, la tarjeta "Actualizaciones" muestra la versión instalada y permite buscar una actualización en cualquier momento.
-- Después de actualizarse, la app avisa con una notificación "Actualizada a la versión X".
+- The app checks for a new version on its own and shows a prompt with an "Actualizar" button. It downloads the update, checks that it is authentic and installs it, with no need to find the file by hand. This version still has to be installed by hand once; later ones arrive from the app.
+- In Settings, the "Actualizaciones" card shows the installed version and lets you check for an update at any time.
+- After updating, the app shows an "Actualizada a la versión X" notification.
 
 ### Security
 
-- La app solo instala una actualización firmada con la misma clave que la versión instalada, con el tamaño y la huella publicados, y nunca una versión más antigua que la que ya tiene.
+- The app only installs an update signed with the same key as the installed version, with the published size and fingerprint, and never a version older than the one it already has.
 
 ### Internal
 
-- Cada publicación genera y verifica el archivo `update.json` que la app consulta, y comprueba que el APK esté firmado con la clave esperada.
+- Every release generates and verifies the `update.json` file the app reads, and checks that the APK is signed with the expected key.
 
 ## [2.8.2] — 2026-12-06
 
@@ -56,14 +63,14 @@ Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; c
 
 ### Fixed
 
-- Las portadas ya no desaparecen mientras Bridge está desconectado. Sin respuesta de Bridge la app solo muestra las portadas guardadas: no modifica ni borra nada.
-- Si la lista de portadas guardada en la tablet se daña, la app la reconstruye en la siguiente conexión con Bridge sin borrar ninguna imagen. Antes, todas las tarjetas quedaban sin portada.
-- Al volver a la app desde segundo plano ya no se vuelven a leer las portadas; se leen una sola vez al abrirla.
-- Un anime que llegó con la app en segundo plano conserva su portada cuando Bridge responde que no cambió.
+- Covers no longer disappear while Bridge is disconnected. Without an answer from Bridge the app only shows the covers it has saved: it changes and deletes nothing.
+- If the cover list saved on the tablet is damaged, the app rebuilds it on the next connection with Bridge without deleting any image. Before, every card was left without a cover.
+- Coming back to the app from the background no longer reads the covers again; they are read once when the app opens.
+- An anime that arrived while the app was in the background keeps its cover when Bridge answers that it did not change.
 
 ### Internal
 
-- Las portadas pasan a ser una función propia con un único responsable (ADR 010) y se elimina por completo la implementación anterior.
+- Covers are now a feature of their own with a single owner (ADR 010), and the previous implementation is removed completely.
 
 ## [2.8.1] — 2026-11-14
 
@@ -71,18 +78,18 @@ Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; c
 
 ### Fixed
 
-- La sincronización en segundo plano vuelve sola después de reiniciar la tablet o de actualizar la app, sin tener que abrirla. Antes quedaba detenida hasta la siguiente revisión de respaldo, que puede tardar hasta 15 minutos o más.
-- La revisión de respaldo de cada 15 minutos ya no se queda quieta cuando el servicio de sincronización sigue abierto pero dejó de sincronizar.
-- Si se niega el permiso de notificaciones, la sincronización en segundo plano arranca igual; solo deja de verse el aviso fijo.
+- Background sync comes back on its own after the tablet restarts or the app is updated, without opening the app. Before, it stayed stopped until the next fallback check, which can take 15 minutes or more.
+- The 15-minute fallback check no longer stays idle when the sync service is still open but has stopped syncing.
+- If the notification permission is denied, background sync starts anyway; only the persistent notification is no longer shown.
 
 ### Removed
 
-- La app ya no declara el permiso de servicio de «sincronización de datos», que no usaba; la sincronización en segundo plano sigue funcionando igual.
+- The app no longer declares the "data sync" service permission, which it did not use; background sync keeps working the same.
 
 ### Internal
 
-- Se quitó la librería de notificaciones Notifee: el permiso de notificaciones se pide con la herramienta propia de Android.
-- Se borró código de sincronización en segundo plano que ya no se usaba, y se arregló la revisión automática de pruebas por mutación que fallaba desde la actualización a Expo 58.
+- The Notifee notification library was removed: the notification permission is requested with Android's own API.
+- Unused background sync code was deleted, and the automatic mutation-testing check that had failed since the Expo 58 upgrade was fixed.
 
 ## [2.8.0] — 2026-11-08
 
@@ -90,8 +97,8 @@ Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; c
 
 ### Added
 
-- La app ahora lleva un diario de su sincronización en segundo plano: cuántos intentos hubo en cada hora y cómo terminó cada uno, cuándo Android detuvo o rechazó el servicio, y cuándo la tablet se reinició. Bridge recibe ese diario, así que cuando la tablet se queda en silencio se puede saber después qué pasó. Se envían como máximo 50 reportes nuevos al día.
-- Cuando una sincronización falla en segundo plano, Bridge recibe en qué paso falló.
+- The app now keeps a journal of its background sync: how many attempts ran in each hour and how each one ended, when Android stopped or refused the service, and when the tablet restarted. Bridge receives that journal, so when the tablet goes silent it is possible to find out afterwards what happened. At most 50 new reports are sent per day.
+- When a background sync fails, Bridge receives the step it failed at.
 
 ## [2.7.1] — 2026-11-02
 
@@ -99,8 +106,8 @@ Works with any Bridge 2.0.0 or later; nothing in the Bridge contract changed.
 
 ### Fixed
 
-- Las portadas de los animes ya no se borran cuando la app no puede conectarse con Bridge. Antes, una noche con Bridge apagado podía dejar todas las tarjetas sin portada hasta la siguiente conexión; ahora la app solo borra una portada después de que Bridge confirmó que ya no hace falta.
-- Si Android cierra la app justo mientras guarda la lista de portadas, la app ya no pierde esa lista al volver a abrirse.
+- Anime covers are no longer deleted when the app cannot connect to Bridge. Before, a night with Bridge turned off could leave every card without a cover until the next connection; now the app only deletes a cover after Bridge confirmed it is no longer needed.
+- If Android closes the app while it is saving the cover list, the app no longer loses that list when it opens again.
 
 ## [2.7.0] — 2026-10-27
 
@@ -108,18 +115,18 @@ Works with any Bridge 2.0.0 or later; nothing in the Bridge contract changed.
 
 ### Changed
 
-- La app se actualiza a Expo SDK 58 y React Native 0.88, que incluye una corrección de Android para la medición de la pantalla en pantalla dividida, el escenario en que los botones dejaban de responder.
-- La app está preparada para Android 16.
-- La app ahora llega hasta los bordes de la pantalla: ya no queda una franja vacía bajo la barra de estado ni detrás de la barra de navegación.
+- The app moves to Expo SDK 58 and React Native 0.88, which includes an Android fix for screen measurement in split screen, the scenario in which the buttons stopped responding.
+- The app is ready for Android 16.
+- The app now reaches the edges of the screen: there is no longer an empty strip under the status bar or behind the navigation bar.
 
 ### Fixed
 
-- La lista de animes y la pantalla de Configuración ya no quedan tapadas por el encabezado: el panel de días se ve completo desde arriba.
+- The anime list and the Settings screen are no longer covered by the header: the days panel is fully visible from the top.
 
 ### Internal
 
-- La sincronización en segundo plano ahora registra como falla un error real de la base de datos del dispositivo (ocupada, de solo lectura o dañada), en lugar de darlo por un ciclo sin nada que hacer. Una base que todavía no tiene una tabla o columna nueva se sigue tratando como antes.
-- Las pruebas nativas usan siempre el mismo simulador de base de datos, lo que elimina una falla intermitente de las pruebas que no afectaba a la app.
+- Background sync now records a real device database error (busy, read-only or damaged) as a failure, instead of treating it as a cycle with nothing to do. A database that does not yet have a new table or column is still handled as before.
+- Native tests always use the same database simulator, which removes an intermittent test failure that did not affect the app.
 
 ## [2.6.0] — 2026-10-26
 
@@ -127,13 +134,13 @@ Works with any Bridge 2.0.0 or later; nothing in the Bridge contract changed.
 
 ### Changed
 
-- Los botones + y − del capítulo responden a cada pulsación sin esperar a que termine de guardarse la anterior: avanzar del capítulo 1 al 10 de seguido ya no pierde pulsaciones.
-- Los botones de capítulo ya no se apagan mientras se guarda un cambio. Siguen bloqueados en los mismos casos de antes: último capítulo, anime finalizado o en pausa, y los topes de capítulos.
+- The chapter + and − buttons respond to every tap without waiting for the previous one to finish saving: going from chapter 1 to 10 in a row no longer loses taps.
+- The chapter buttons no longer dim while a change is being saved. They stay blocked in the same cases as before: last chapter, finished or paused anime, and the chapter limits.
 
 ### Internal
 
-- El guardado de capítulos usa la API asíncrona de la base de datos local, así que escribir en el dispositivo ya no retiene la pantalla mientras dura la transacción.
-- El capítulo que ves antes de guardarse viene de una proyección en memoria que se retira sola en cuanto la fila durable lo contiene. No cambia el esquema local, ni el formato del outbox, ni la sincronización con Bridge.
+- Chapter saving uses the asynchronous API of the local database, so writing on the device no longer holds the screen for the length of the transaction.
+- The chapter you see before it is saved comes from an in-memory projection that retires itself as soon as the durable row contains it. The local schema, the outbox format and sync with Bridge do not change.
 
 ## [2.5.1] — 2026-10-25
 
