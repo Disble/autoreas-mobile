@@ -14,6 +14,17 @@ on:
 permissions:
   contents: read
 
+env:
+  # The SHA-256 of the signing certificate every shipped APK must carry: the v2.8.2 signer, read
+  # with `apksigner verify --print-certs`. The in-app updater refuses an APK signed by anyone else
+  # (and so would Android), so a build signed with a different key must fail HERE instead of
+  # reaching users as an update nobody can install. This changes only on a deliberate key rotation
+  # (see docs/deployment.md, "In-app updater").
+  PINNED_SIGNER_SHA256: 10a18376188a6c13e84300e0d36bb38b51e2a214dc56495d0c37eb084e6b8b7d
+  # Installs older than this versionCode see the update as important. 0 means none. Raise it in
+  # the commit that ships the release that must not be skipped.
+  MIN_SUPPORTED_VERSION_CODE: '0'
+
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -300,6 +311,20 @@ jobs:
           echo "path=$aapt2" >> "$GITHUB_OUTPUT"
           echo "using $aapt2"
 
+      # apksigner ships in the same build-tools directory as aapt2.
+      - name: Locate apksigner
+        id: apksigner
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          apksigner=$(find "$sdk/build-tools" -name apksigner -type f 2>/dev/null | sort -V | tail -1)
+          if [ -z "$apksigner" ]; then
+            echo "::error::no apksigner under $sdk/build-tools; the signer pin cannot be checked"
+            exit 1
+          fi
+          echo "path=$apksigner" >> "$GITHUB_OUTPUT"
+          echo "using $apksigner"
+
       # Catches: eas.json losing android.buildType, which silently swaps the APK
       # for an AAB. Nobody can sideload an AAB from a GitHub release, and the
       # build stays green all the way through.
@@ -329,6 +354,22 @@ jobs:
             exit 1
           fi
 
+      # Catches: a release signed with any key but the pinned one. Android refuses to update an
+      # app over an APK with a different signer, and the in-app updater checks the same digest
+      # before it installs, so such a release would publish green and then be uninstallable as an
+      # update on every device. `parse-signers` also fails on zero or several distinct signers.
+      - name: APK is signed with the pinned key
+        env:
+          APKSIGNER: ${{ steps.apksigner.outputs.path }}
+        run: |
+          set -euo pipefail
+          signer=$("$APKSIGNER" verify --print-certs "$APK" | node scripts/release-update-manifest.mjs parse-signers)
+          echo "APK signer SHA-256: $signer"
+          if [ "$signer" != "$PINNED_SIGNER_SHA256" ]; then
+            echo "::error::the APK is signed by $signer, not the pinned $PINNED_SIGNER_SHA256; a key rotation must change PINNED_SIGNER_SHA256 deliberately"
+            exit 1
+          fi
+
       # Catches: withAndroidForegroundSync silently no longer applying. It is the
       # only source of android:foregroundServiceType, the tick-alarm receiver, the
       # native SyncForegroundService declaration, and the battery-optimization-exemption
@@ -348,9 +389,11 @@ jobs:
             foregroundServiceType \
             expo.modules.foregroundsyncticker.TickAlarmReceiver \
             expo.modules.foregroundsyncticker.SyncRestartReceiver \
-            expo.modules.syncengine.SyncForegroundService; do
+            expo.modules.syncengine.SyncForegroundService \
+            expo.modules.apkupdater.ApkInstallStatusReceiver \
+            expo.modules.apkupdater.ApkUpdatedReceiver; do
             if ! grep -q "$needle" manifest.txt; then
-              echo "::error::the shipped manifest is missing $needle; plugins/withAndroidForegroundSync.js did not apply"
+              echo "::error::the shipped manifest is missing $needle; plugins/withAndroidForegroundSync.js or plugins/withAndroidApkUpdater.js did not apply"
               exit 1
             fi
           done
@@ -360,13 +403,15 @@ jobs:
             android.permission.POST_NOTIFICATIONS \
             android.permission.RECEIVE_BOOT_COMPLETED \
             android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS \
+            android.permission.REQUEST_INSTALL_PACKAGES \
+            android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION \
             android.permission.WAKE_LOCK; do
             if ! grep -q "$permission" badging.txt; then
               echo "::error::the shipped APK is missing $permission"
               exit 1
             fi
           done
-          echo "sync service, its foreground type, the tick-alarm and restart receivers and all six permissions are present"
+          echo "sync service, its foreground type, the tick-alarm, restart and updater receivers and all eight permissions are present"
 
       # Catches: a shipped APK that reports itself debuggable. `android:debuggable` widens the
       # attack surface and is the exact attribute `withAndroidLabDebuggable` adds for lab builds,
@@ -392,13 +437,15 @@ jobs:
       # `contents: write`, so it cannot publish anything even if a later step here were
       # compromised. Short retention: this is an intra-workflow handoff, not the release
       # asset itself -- the real, permanent copy is what `publish` attaches to the GitHub
-      # Release below.
+      # Release below. `badging.txt` rides along because `publish` generates `update.json` from
+      # it (versionName and versionCode come from the APK itself, never from the tag).
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: release-apk
           path: |
             ${{ env.APK }}
             SHA256SUMS-android.txt
+            badging.txt
           retention-days: 1
 
   # C7: the only job with `contents: write`. Needs `guard` directly (not just
@@ -435,10 +482,14 @@ jobs:
     env:
       APK: autoreas-mobile-${{ needs.guard.outputs.version }}-android.apk
     steps:
-      # No checkout: this job publishes two already-built artifacts and needs no
-      # repository source. `gh` is told which repo to target explicitly
-      # (`--repo "$GITHUB_REPOSITORY"` below) instead of relying on a checked-out
-      # git remote to infer it.
+      # Sparse checkout of `scripts/` only: the update.json helpers live there. `gh` is still told
+      # which repo to target explicitly (`--repo "$GITHUB_REPOSITORY"` below) instead of relying on
+      # the checked-out remote, and the token is not persisted into the working copy.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: release-notes
@@ -447,6 +498,40 @@ jobs:
         with:
           name: release-apk
 
+      # The manifest the app reads. Generated here, not in `build`, because the release notes
+      # only reach this job. The generator validates the result against the same rules the app
+      # applies, so a manifest the app would reject fails the release instead of shipping.
+      - name: Generate update.json from the APK
+        run: |
+          set -euo pipefail
+          node scripts/release-update-manifest.mjs generate \
+            --badging badging.txt \
+            --apk "$APK" \
+            --tag "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --notes release-notes.md \
+            --signer-sha256 "$PINNED_SIGNER_SHA256" \
+            --min-supported-version-code "$MIN_SUPPORTED_VERSION_CODE" > update.json
+          cat update.json
+
+      # Catches: a release whose versionCode does not exceed the one clients already see as
+      # latest. The app never installs backwards and would treat it as a rollback. A 404 means no
+      # release has published an update.json yet (v2.8.2 predates it), so the first one passes.
+      - name: versionCode is greater than the published update.json
+        run: |
+          set -euo pipefail
+          status=$(curl -sSL --retry 3 -o previous-update.json -w '%{http_code}' \
+            "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/update.json")
+          case "$status" in
+            200) previous=previous-update.json ;;
+            404) previous=none ;;
+            *) echo "::error::fetching the published update.json returned HTTP $status"; exit 1 ;;
+          esac
+          node scripts/release-update-manifest.mjs check-monotonic --previous "$previous" --next update.json
+
+      # Draft first, `--latest` last: `releases/latest` (what installed apps poll) only moves when
+      # the release is published, and by then every asset is already attached. Publishing in one
+      # step would briefly serve a manifest whose APK is still uploading.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -454,8 +539,29 @@ jobs:
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" \
             --repo "$GITHUB_REPOSITORY" \
+            --draft \
             --title "$GITHUB_REF_NAME" \
             --notes-file release-notes.md \
             "$APK" \
-            SHA256SUMS-android.txt
+            SHA256SUMS-android.txt \
+            update.json
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json url,assets
+
+      # Catches: the manifest clients will actually download differing from the one generated
+      # (wrong release marked latest, a stale CDN copy that never converges). Retries absorb the
+      # short lag before `latest` serves the new release.
+      - name: Published update.json matches the generated one
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/latest/download/update.json"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsSL -o published-update.json "$url" \
+              && node scripts/release-update-manifest.mjs compare --expected update.json --actual published-update.json; then
+              exit 0
+            fi
+            echo "attempt $attempt did not match; retrying"
+            sleep $((attempt * 5))
+          done
+          echo "::error::the published update.json never matched the generated one"
+          exit 1

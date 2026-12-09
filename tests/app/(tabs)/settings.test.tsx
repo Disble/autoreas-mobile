@@ -25,6 +25,14 @@ jest.mock('../../../src/features/anime-folders/ui/AnimeFoldersSettingsCard', () 
   AnimeFoldersSettingsCard: () => null,
 }));
 
+jest.mock('../../../src/features/app-update/ui/AppUpdateSettingsCard', () => ({
+  AppUpdateSettingsCard: () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { View } = require('react-native') as typeof import('react-native');
+    return <View testID="app-update-settings-card" />;
+  },
+}));
+
 jest.mock('../../../src/features/settings/use-bridge-config', () => ({
   useBridgeConfig: jest.fn(),
 }));
@@ -304,5 +312,17 @@ describe('SettingsScreen', () => {
       ),
     ).toBeTruthy();
     expect(within(card).getByLabelText('Enviar diagnóstico a la PC')).toBeTruthy();
+  });
+
+  it('muestra la tarjeta de actualizaciones después de la de privacidad', () => {
+    render(<SettingsScreen />);
+
+    // Render order, compared as numbers: a failing `toBe` on test instances pretty-prints the
+    // whole tree and hangs the suite.
+    const rendered = JSON.stringify(screen.toJSON());
+    const privacyAt = rendered.indexOf('"settings-privacy-card"');
+    const updatesAt = rendered.indexOf('"app-update-settings-card"');
+    expect(privacyAt).toBeGreaterThanOrEqual(0);
+    expect(updatesAt).toBeGreaterThan(privacyAt);
   });
 });

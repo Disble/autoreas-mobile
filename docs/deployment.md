@@ -152,13 +152,65 @@ Then it interrogates the artifact with `aapt2` before publishing it:
 | No `BundleConfig.pb` in the archive | `eas.json` losing `android.buildType` ⇒ an **AAB** nobody can sideload, on a fully green build |
 | `versionName` equals the tag | a stale prebuild shipping the previous version name |
 | Manifest declares `foregroundServiceType`, `SyncForegroundService`, `TickAlarmReceiver` and `SyncRestartReceiver` | `plugins/withAndroidForegroundSync.js` silently no longer applying ⇒ Android 14+ refuses to start the service and background sync dies on device while every test stays green |
-| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `WAKE_LOCK` present | a permission dropped from the shipped manifest |
+| Manifest declares the updater's `ApkInstallStatusReceiver` and `ApkUpdatedReceiver` | `plugins/withAndroidApkUpdater.js` silently no longer applying ⇒ the in-app updater cannot report an install |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, `WAKE_LOCK` present | a permission dropped from the shipped manifest |
+| `apksigner` reports exactly one signer, equal to `PINNED_SIGNER_SHA256` | a release signed with another key ⇒ no installed app can update to it |
 
 Every one of those exists because its failure mode is **silent**. Do not remove one to make a run
 pass.
 
-Finally it writes `SHA256SUMS-android.txt` and calls `gh release create` with the APK, the checksum
-file and the extracted notes.
+Finally it writes `SHA256SUMS-android.txt`. The `publish` job then generates `update.json`, checks it
+never goes backwards, creates the release as a draft with the APK, the checksum file, `update.json`
+and the extracted notes, makes it public with `--latest`, and verifies the published manifest (see
+the next section).
+
+---
+
+## In-app updater release contract
+
+Installed apps look for updates by downloading
+`https://github.com/Disble/autoreas-mobile/releases/latest/download/update.json`. The release workflow
+owns that file; the app validates it and rejects anything outside these rules.
+
+| Field | Meaning |
+| --- | --- |
+| `versionName`, `versionCode` | read from the APK's own `aapt2` badging, never from the tag |
+| `apkUrl` | `https://github.com/<repo>/releases/download/<tag>/<apk>`: pinned to the tag, never `/latest/` |
+| `apkSize`, `apkSha256` | measured on the APK that is uploaded |
+| `signingCertSha256` | the pinned signer (below) |
+| `minSupportedVersionCode` | installs below this `versionCode` see the update as important |
+| `notes` | the release notes, trimmed |
+
+`scripts/release-update-manifest.mjs generate` validates the manifest with the same rules before it is
+written, so a manifest the app would reject fails the release.
+
+**Signer pin.** `PINNED_SIGNER_SHA256` (workflow-level `env` in `release.yml`) is the v2.8.2 signer,
+read with `apksigner verify --print-certs`. The `build` job fails unless the APK has exactly that one
+signer. Android refuses to update an app over an APK with another signer, and the app checks the
+same digest before installing. Rotating the key therefore needs two things: change the pin, **and**
+ship an app built with the new key. Old installs cannot update to a differently signed APK, so
+rotation means a manual reinstall for them.
+
+**Order matters.** `publish` fails unless the new `versionCode` is greater than the one in the
+currently published `update.json` (no `update.json` yet, a 404, passes: that is the first updater
+release). It then creates the release as a draft, uploads every asset, and only then runs
+`gh release edit --draft=false --latest`, so `releases/latest` never serves a manifest whose APK is
+still uploading. Last, it downloads the live `update.json` (retrying while the CDN catches up) and
+fails unless it equals the generated one.
+
+**Rerunning a failed `publish`.** If the job fails after the draft exists, a rerun's
+`gh release create` collides with that draft. Delete the leftover draft first
+(`gh release delete vX.Y.Z --repo Disble/autoreas-mobile`, draft only), then rerun the job. A
+draft is never visible to the app, so a leftover one breaks nothing in the meantime.
+
+**Marking an update important.** Set `MIN_SUPPORTED_VERSION_CODE` in the workflow-level `env` of
+`release.yml` to the lowest `versionCode` that may skip this release, in the commit that ships it.
+It is `0` by default, which marks nothing important. Put it back to `0` when the next ordinary
+release ships.
+
+**Recommended owner action.** Enable *immutable releases* in the repository settings
+(Settings, General, Releases) so a published release's assets and tag cannot be altered afterwards.
+The workflow works with or without it; it only makes the published `update.json` tamper-evident.
 
 ---
 

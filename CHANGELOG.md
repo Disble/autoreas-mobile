@@ -16,6 +16,24 @@ minimum Bridge version says so explicitly under its heading.
 
 ## [Unreleased]
 
+## [2.9.0] — 2026-12-08
+
+Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later. The updater itself does not use Bridge.
+
+### Added
+
+- La app busca sola si hay una versión nueva y muestra un aviso con el botón "Actualizar". La descarga, comprueba que la versión sea auténtica y la instala sin tener que buscar el archivo a mano. Esta versión todavía hay que instalarla a mano una vez; las siguientes ya llegan desde la app.
+- En Ajustes, la tarjeta "Actualizaciones" muestra la versión instalada y permite buscar una actualización en cualquier momento.
+- Después de actualizarse, la app avisa con una notificación "Actualizada a la versión X".
+
+### Security
+
+- La app solo instala una actualización firmada con la misma clave que la versión instalada, con el tamaño y la huella publicados, y nunca una versión más antigua que la que ya tiene.
+
+### Internal
+
+- Cada publicación genera y verifica el archivo `update.json` que la app consulta, y comprueba que el APK esté firmado con la clave esperada.
+
 ## [2.8.2] — 2026-12-06
 
 Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.
