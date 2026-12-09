@@ -158,7 +158,8 @@ Check a physical device with `adb shell getprop ro.product.cpu.abilist`.
 | Android Studio emulator on an Intel/AMD PC | `x86_64` |
 | Android Studio emulator on Apple Silicon | `arm64-v8a` |
 | Old 32-bit device | `armeabi-v7a` |
-| Release rehearsal, or sharing with testers of unknown devices | All four: `armeabi-v7a,arm64-v8a,x86,x86_64` |
+| Release rehearsal | `arm64-v8a` (the default) — the CI release ships that ABI only |
+| Sharing with testers of unknown devices | All four: `armeabi-v7a,arm64-v8a,x86,x86_64` |
 
 ### Which source wins?
 
@@ -241,10 +242,10 @@ AUTOREAS_ANDROID_ABIS=x86_64 docker compose -f docker-compose.eas.yml run --rm e
 AUTOREAS_ANDROID_ABIS=armeabi-v7a,arm64-v8a,x86,x86_64 docker compose -f docker-compose.eas.yml run --rm eas-build production
 ```
 
-**Release rehearsal** — matches what CI ships as closely as a local build can (still no lintVital):
+**Release rehearsal** — matches what CI ships as closely as a local build can (still no lintVital; `arm64-v8a` only, like the release):
 
 ```bash
-AUTOREAS_ANDROID_ABIS=armeabi-v7a,arm64-v8a,x86,x86_64 docker compose -f docker-compose.eas.yml run --rm eas-build production
+docker compose -f docker-compose.eas.yml run --rm eas-build production
 ```
 
 **Build from a Git worktree**

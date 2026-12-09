@@ -241,17 +241,26 @@ jobs:
       - name: Kotlin unit tests + Android lint (sync-engine, foreground-sync-ticker)
         run: bun run test:kotlin -- --with-lint
 
-  # `build` and `native` both depend only on `guard` and run in PARALLEL (C7). No
-  # `contents: write` here -- only `publish` needs it, and the workflow default
-  # (`permissions: contents: read` above) already covers everything this job does.
+  # `build` waits for NOTHING: it starts with `guard`, so the guard's ~2 minutes (the Jest suite)
+  # are off the release's critical path. It is safe because `publish` -- the only job that can
+  # ship anything -- still requires `guard` to have succeeded; a bad tag now costs one discarded
+  # build on a free runner instead of two minutes on every good release. `native` still waits for
+  # `guard`, because the guard decides whether it runs at all. No `contents: write` here -- only
+  # `publish` needs it, and the workflow default (`permissions: contents: read` above) already
+  # covers everything this job does.
   build:
     name: Build the release APK
-    needs: guard
     runs-on: ubuntu-24.04
-    env:
-      VERSION: ${{ needs.guard.outputs.version }}
-      APK: autoreas-mobile-${{ needs.guard.outputs.version }}-android.apk
     steps:
+      # The same derivation `guard` validates (v prefix, semver). This job does not validate it
+      # again: a malformed tag fails `guard`, and `publish` never runs without `guard`.
+      - name: Resolve the version this tag declares
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "APK=autoreas-mobile-$version-android.apk" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
@@ -286,9 +295,16 @@ jobs:
       # @latest that ran then resolved to it. Signing keys are not in this repo:
       # credentialsSource defaults to remote, so EAS hands the keystore down over
       # its API and EXPO_TOKEN is the only secret this needs.
+      #
+      # The release ships arm64-v8a ONLY (owner decision, 2026-12-08). Building armeabi-v7a, x86
+      # and x86_64 as well cost about 9.7 of the 26 Gradle minutes on v2.9.0, with their CMake
+      # builds running one after another. `ORG_GRADLE_PROJECT_reactNativeArchitectures` is the
+      # same Gradle property the local Docker build sets (docker/eas-build-entrypoint.sh).
+      # Emulator and 32-bit builds stay available locally through AUTOREAS_ANDROID_ABIS.
       - name: Build the release APK
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
         run: |
           set -euo pipefail
           bunx eas-cli@23.2.0 build \
@@ -339,6 +355,19 @@ jobs:
           fi
           "$AAPT2" dump badging "$APK" > badging.txt
           echo "artifact verified as an installable APK"
+
+      # Catches: the architecture setting above silently not applying (a renamed Gradle property, an
+      # EAS change that stops passing the environment through), which would ship the slow
+      # four-architecture APK again, and equally an APK with no native libraries at all.
+      - name: APK ships arm64-v8a and nothing else
+        run: |
+          set -euo pipefail
+          abis=$(unzip -Z1 "$APK" 'lib/*' | cut -d/ -f2 | sort -u | paste -sd, -)
+          echo "APK native architectures: $abis"
+          if [ "$abis" != "arm64-v8a" ]; then
+            echo "::error::the APK carries [$abis]; a release ships arm64-v8a only"
+            exit 1
+          fi
 
       # Catches: a build whose versionName does not match the tag. appVersionSource
       # is remote, so nothing bumps expo.version for you and a stale prebuild would
@@ -467,15 +496,16 @@ jobs:
   # explicitly said `skip` -- never inferred from the mere fact that it was skipped.
   # This matters because "skipped" alone does not say WHY: a `native` skipped for any
   # OTHER reason (e.g. `guard` failing, which skips `native` via the implicit
-  # `success()` check on its `if:`) must not reach here either. In practice that other
-  # case is already blocked one level up too -- `build` also only runs on `guard`'s
-  # implicit success, so a failed `guard` already makes `build` skip, which alone
-  # fails this condition -- but the explicit decision check makes this job's own
-  # safety independent of that coincidence, not reliant on it.
+  # `success()` check on its `if:`) must not reach here either.
+  #
+  # `needs.guard.result == 'success'` is spelled out because `build` no longer waits for
+  # `guard` (see `build`): a failed guard used to make `build` skip, which alone failed this
+  # condition. Now a build can succeed beside a failed guard, so this job checks the guard
+  # itself and never relies on that old coincidence.
   publish:
     name: Publish the release
     needs: [guard, build, native]
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.native.result == 'success' || (needs.native.result == 'skipped' && needs.guard.outputs.native == 'skip')) }}
+    if: ${{ !cancelled() && needs.guard.result == 'success' && needs.build.result == 'success' && (needs.native.result == 'success' || (needs.native.result == 'skipped' && needs.guard.outputs.native == 'skip')) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

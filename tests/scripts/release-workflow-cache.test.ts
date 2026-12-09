@@ -218,3 +218,36 @@ describe('release workflow retained protections', () => {
     expect(readJobBlock('publish')).toContain('actions/download-artifact@');
   });
 });
+
+describe('release workflow wall time', () => {
+  it('starts the build without waiting for the guard job, resolving the version from the tag itself', () => {
+    const buildJob = stripCommentLines(readJobBlock('build'));
+    expect(buildJob).not.toMatch(/^ {4}needs:/m);
+    expect(buildJob).not.toContain('needs.guard');
+    const [resolveStep] = readSteps(buildJob);
+    expect(resolveStep).toContain('version="${GITHUB_REF_NAME#v}"');
+    expect(resolveStep).toContain('echo "VERSION=$version" >> "$GITHUB_ENV"');
+    expect(resolveStep).toContain('echo "APK=autoreas-mobile-$version-android.apk" >> "$GITHUB_ENV"');
+  });
+
+  it('never publishes a build whose guard job did not succeed', () => {
+    const publishJob = readJobBlock('publish');
+    expect(publishJob).toContain('needs: [guard, build, native]');
+    expect(publishJob).toContain("needs.guard.result == 'success'");
+  });
+
+  it('builds the release for arm64-v8a only and refuses an APK that carries any other architecture', () => {
+    const buildJob = stripCommentLines(readJobBlock('build'));
+    const buildStep = readSteps(buildJob).find((step) => step.includes('eas-cli@'));
+    expect(buildStep).toContain('ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a');
+    expectMarkersInOrder(buildJob, [
+      'Artifact is an APK, not an app bundle',
+      'APK ships arm64-v8a and nothing else',
+      'Checksum',
+    ]);
+    const abiStep = readSteps(buildJob).find((step) => step.includes('APK ships arm64-v8a and nothing else'));
+    expect(abiStep).toContain("unzip -Z1 \"$APK\" 'lib/*'");
+    expect(abiStep).toContain('if [ "$abis" != "arm64-v8a" ]; then');
+    expect(abiStep).toContain('exit 1');
+  });
+});
