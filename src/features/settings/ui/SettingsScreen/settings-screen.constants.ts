@@ -35,20 +35,20 @@ export const SETTINGS_STATUS_META_SEPARATOR = ' · ';
 
 /** User-facing copy (neutral Spanish) for the status card's contextual actions. */
 export const SETTINGS_STATUS_ACTION_LABELS = {
-  goToSetup: 'Emparejar PC',
+  goToSetup: 'Emparejar con Bridge',
   retry: 'Reintentar ahora',
   syncNow: 'Sincronizar ahora',
 } as const;
 
 /** User-facing copy (neutral Spanish) for the connection card. */
 export const SETTINGS_CONNECTION_COPY = {
-  title: 'Conexión con la PC',
-  hostLabel: 'PC',
+  title: 'Conexión con Bridge',
+  hostLabel: 'Bridge',
   deviceIdLabel: 'Este dispositivo',
   missingIp: 'Sin IP',
   missingPort: 'Sin puerto',
   rePairTitle: 'Re-emparejar',
-  rePairDescription: 'Úsalo si cambiaste de PC o se reinstaló el bridge.',
+  rePairDescription: 'Úsalo si reinstalaste Bridge o lo moviste a otro equipo.',
   rePairLabel: 'Re-emparejar',
   rePairingLabel: 'Re-emparejando...',
 } as const;
@@ -58,7 +58,7 @@ export const SETTINGS_BACKGROUND_COPY = {
   title: 'Segundo plano',
   okTitle: 'Sync automático activo',
   okDescription: 'Sigue funcionando con la app cerrada.',
-  inactiveDescription: 'Se activa al emparejar una PC.',
+  inactiveDescription: 'Se activa al emparejar con Bridge.',
 } as const;
 
 /** Copy and fix for each background-sync item that can need the user's attention. */
@@ -97,7 +97,7 @@ export const SETTINGS_BACKGROUND_ISSUES: Readonly<
 /** User-facing copy (neutral Spanish) for the privacy card. */
 export const SETTINGS_PRIVACY_COPY = {
   title: 'Privacidad',
-  telemetryLabel: 'Enviar diagnóstico a la PC',
+  telemetryLabel: 'Enviar diagnóstico a Bridge',
   telemetryDescription:
     'Ayuda a encontrar fallas de sync sin conectar el cable. Solo viajan códigos y contadores: ningún título, ruta ni dato tuyo.',
 } as const;

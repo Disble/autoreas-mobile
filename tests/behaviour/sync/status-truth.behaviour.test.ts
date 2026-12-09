@@ -130,7 +130,7 @@ describe('status tells the truth (ADR 009 R-9, S11)', () => {
     await expect(requestFlush(adapter, 'manual')).rejects.toThrow();
 
     expect(getSyncConnectionSnapshot().kind).toBe('unreachable');
-    expect(await readVisibleStatus(adapter, 1)).toMatchObject({ chipLabel: 'Esperando a la PC', title: 'Esperando a la PC' });
+    expect(await readVisibleStatus(adapter, 1)).toMatchObject({ chipLabel: 'Esperando a Bridge', title: 'Esperando a Bridge' });
   });
 
   it('stops claiming a reachable bridge once a WebSocket drop finds it gone (A1)', async () => {
@@ -147,7 +147,7 @@ describe('status tells the truth (ADR 009 R-9, S11)', () => {
     await expect(requestFlush(adapter, 'ws_sync_required')).rejects.toThrow();
 
     expect(getSyncConnectionSnapshot()).toMatchObject({ kind: 'unreachable', bridgeContact: { reached: false } });
-    expect(await readVisibleStatus(adapter, 1)).toMatchObject({ chipLabel: 'Esperando a la PC', title: 'Esperando a la PC' });
+    expect(await readVisibleStatus(adapter, 1)).toMatchObject({ chipLabel: 'Esperando a Bridge', title: 'Esperando a Bridge' });
     expect(fakeBridge.requests.map((request) => new URL(request.url).pathname)).toEqual([
       '/api/sync/reconcile',
       '/api/seasons/active/ratings',

@@ -30,9 +30,9 @@ describe('buildSettingsSyncSummary', () => {
     it('reuses the shared visible status for the title, description and tone', () => {
       const summary = buildSettingsSyncSummary(buildInput({ syncFacts: { pendingOpsCount: 1 } }));
 
-      expect(summary.title).toBe('Esperando a la PC');
+      expect(summary.title).toBe('Esperando a Bridge');
       expect(summary.description).toBe(
-        'Tienes 1 cambio guardado en este dispositivo. Se enviará solo cuando la PC esté encendida.',
+        'Tienes 1 cambio guardado en este dispositivo. Se enviará solo cuando Bridge esté disponible.',
       );
       expect(summary.tone).toBe('default');
     });
@@ -98,7 +98,7 @@ describe('buildSettingsSyncSummary', () => {
 
       expect(summary.action).toEqual({
         kind: 'go_to_setup',
-        label: 'Emparejar PC',
+        label: 'Emparejar con Bridge',
         isDisabled: false,
       });
     });

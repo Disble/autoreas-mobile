@@ -132,7 +132,7 @@ describe('buildAnimeFoldersDetailView', () => {
     expect(view.sharedFolders).toEqual(['Date a Live']);
     expect(view.matchedTitle).toBe('CON ANIME · 2');
     expect(view.matchedFolders).toEqual([
-      { name: 'Bleach', methodLabel: 'ruta de la PC' },
+      { name: 'Bleach', methodLabel: 'ruta en Bridge' },
       { name: 'One Pace - Wano', methodLabel: 'nombre exacto' },
     ]);
   });

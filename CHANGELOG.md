@@ -16,6 +16,18 @@ minimum Bridge version says so explicitly under its heading.
 
 ## [Unreleased]
 
+## [2.9.1] — 2026-12-08
+
+Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.
+
+### Changed
+
+- La app llama "Bridge" a la aplicación de escritorio en todos sus textos, en lugar de "PC". Por ejemplo, "Esperando a Bridge", "Conexión con Bridge" y "Emparejar con Bridge".
+
+### Internal
+
+- La publicación ya no se marca como fallida cuando GitHub tarda unos minutos en mostrar la versión nueva como la más reciente.
+
 ## [2.9.0] — 2026-12-08
 
 Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later. The updater itself does not use Bridge.

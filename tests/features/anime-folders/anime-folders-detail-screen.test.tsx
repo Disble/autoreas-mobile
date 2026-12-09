@@ -49,12 +49,12 @@ describe('AnimeFoldersDetailContent', () => {
     expect(getByText('Suzumiya Haruhi no Yuuutsu BD Castellano')).toBeTruthy();
     expect(
       getByText(
-        'Ningún anime de la PC usa una carpeta con este nombre. Si debería tener uno, revisa su carpeta en Autoreas Bridge.',
+        'Ningún anime de Bridge usa una carpeta con este nombre. Si debería tener uno, revisa su carpeta en Autoreas Bridge.',
       ),
     ).toBeTruthy();
     expect(
       getByText(
-        'Ninguna. Si dos animes comparten el nombre de una carpeta, aparecen aquí y ninguno muestra el botón hasta que se distinga en la PC.',
+        'Ninguna. Si dos animes comparten el nombre de una carpeta, aparecen aquí y ninguno muestra el botón hasta que se distinga en Bridge.',
       ),
     ).toBeTruthy();
     expect(getByText('CON ANIME · 22')).toBeTruthy();
@@ -74,7 +74,7 @@ describe('AnimeFoldersDetailContent', () => {
     expect(getByText('Bleach')).toBeTruthy();
     expect(
       getByText(
-        'Si dos animes comparten el nombre de una carpeta, aparecen aquí y ninguno muestra el botón hasta que se distinga en la PC.',
+        'Si dos animes comparten el nombre de una carpeta, aparecen aquí y ninguno muestra el botón hasta que se distinga en Bridge.',
       ),
     ).toBeTruthy();
     expect(queryByText(/^Ninguna\./)).toBeNull();

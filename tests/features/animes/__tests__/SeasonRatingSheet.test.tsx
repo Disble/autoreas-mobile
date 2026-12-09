@@ -19,9 +19,9 @@ const STATUS_SECTION_CONTEXTUAL_HEADER = {
 const STATUS_SECTION_SYNC_STATUS: AnimeListScreenListHeadProps['syncStatus'] = {
   actionLabel: null,
   chipLabel: 'Envío rechazado',
-  description: 'La PC respondió, pero rechazó el envío.',
+  description: 'Bridge respondió, pero rechazó el envío.',
   kind: 'rejected',
-  title: 'La PC no aceptó tus cambios',
+  title: 'Bridge no aceptó tus cambios',
   tone: 'danger',
 };
 
