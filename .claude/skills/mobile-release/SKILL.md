@@ -99,6 +99,11 @@ release to exist.
   mounting screen from erasing live bridge status` is a commit subject; "Opening
   Settings no longer drops a connected Bridge into local mode" is a changelog
   entry. Never paste commit subjects.
+- **Write every CHANGELOG entry in English.** The workflow copies the section into the GitHub
+  release body and into the `notes` of `update.json`, and both are public and in English. The app's
+  own labels are quoted as the app shows them ("Actualizar", "Esperando a Bridge"); the sentence
+  around them is English. Sections 2.6.0 to 2.9.1 were first written in Spanish by mistake and were
+  translated in the file on 2026-12-09; their published release bodies keep the original text.
 - Group under Keep a Changelog headings — `Added`, `Changed`, `Deprecated`,
   `Removed`, `Fixed`, `Security` — plus `Internal` for changes with no
   user-visible effect. Omit headings with nothing under them.

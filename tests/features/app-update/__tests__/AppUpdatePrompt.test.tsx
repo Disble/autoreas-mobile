@@ -69,7 +69,6 @@ jest.mock("heroui-native", () => {
         children,
       ),
     Overlay: () => null,
-    Description: text("dialog-description"),
     Portal: ({ children }: MockPrimitiveProps) => children,
     Title: text("dialog-title"),
   });
@@ -83,10 +82,22 @@ jest.mock("heroui-native", () => {
     { Label: text("button-label") },
   );
 
+  const Alert = Object.assign(
+    ({ children, status }: MockPrimitiveProps & { status?: string }) =>
+      React.createElement(RN.View, { testID: `alert-${status}` }, children),
+    {
+      Indicator: () => null,
+      Content: ({ children }: MockPrimitiveProps) => children,
+      Description: text("alert-description"),
+    },
+  );
+
   return {
     ...actual,
+    Alert,
     Button,
     Dialog,
+    Spinner: () => React.createElement(RN.View, { testID: "spinner" }),
     cn: (...classNames: string[]) => classNames.filter(Boolean).join(" "),
   };
 });
@@ -99,10 +110,25 @@ const handleDismiss = jest.fn();
 /** Test fixture `OFFERED_VIEW`, shared by the cases below. */
 const OFFERED_VIEW = {
   title: "Nueva versión 2.9.0 disponible",
-  notes: "Mejoras",
+  noteBlocks: [
+    {
+      id: "b0",
+      kind: "heading",
+      spans: [{ id: "b0s0", text: "Fixed", style: "plain" }],
+    },
+    {
+      id: "b1",
+      kind: "bullet",
+      spans: [
+        { id: "b1s0", text: "Covers ", style: "plain" },
+        { id: "b1s1", text: "stay", style: "bold" },
+      ],
+    },
+  ],
   importantNote: null,
-  statusLine: null,
-  progressPercent: null,
+  progress: null,
+  notice: null,
+  dismissLabel: "Más tarde",
   primaryAction: { kind: "update", label: "Actualizar" },
 } as const;
 
@@ -133,7 +159,9 @@ describe("AppUpdatePrompt", () => {
     const view = render(<AppUpdatePrompt />);
 
     expect(view.getByText("Nueva versión 2.9.0 disponible")).toBeOnTheScreen();
-    expect(view.getByText("Mejoras")).toBeOnTheScreen();
+    expect(view.getByText("Fixed")).toBeOnTheScreen();
+    expect(view.getByText("stay")).toBeOnTheScreen();
+    expect(view.queryByTestId("update-progress")).toBeNull();
     fireEvent.press(view.getByText("Actualizar"));
     fireEvent.press(view.getByText("Más tarde"));
 
@@ -141,14 +169,36 @@ describe("AppUpdatePrompt", () => {
     expect(handleDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the phase and progress and no main button while downloading", () => {
+  it("never renders a notes heading larger than the dialog title", () => {
+    (useAppUpdatePrompt as jest.Mock).mockReturnValue({
+      isOpen: true,
+      view: OFFERED_VIEW,
+      handlePrimaryAction,
+      handleDismiss,
+    });
+
+    expect(
+      render(<AppUpdatePrompt />).getByTestId("update-note-heading").props
+        .className,
+    ).toMatch(/(^| )text-sm( |$)/);
+  });
+
+  it("shows the running step with its percentage and bar, and no main button", () => {
     (useAppUpdatePrompt as jest.Mock).mockReturnValue({
       isOpen: true,
       view: {
         ...OFFERED_VIEW,
-        statusLine: "Descargando la versión 2.9.0…",
-        progressPercent: 42,
+        noteBlocks: [],
+        dismissLabel: "Ocultar",
         primaryAction: null,
+        progress: {
+          label: "Descargando la versión 2.9.0",
+          detail: "No cierres la app.",
+          stepLabel: "Paso 1 de 3",
+          percent: 42,
+          barValue: { min: 0, max: 100, now: 42 },
+          fillStyle: { width: "42%" },
+        },
       },
       handlePrimaryAction,
       handleDismiss,
@@ -156,11 +206,62 @@ describe("AppUpdatePrompt", () => {
 
     const view = render(<AppUpdatePrompt />);
 
-    expect(
-      view.getByText("Descargando la versión 2.9.0… 42 %"),
-    ).toBeOnTheScreen();
+    expect(view.getByText("Descargando la versión 2.9.0")).toBeOnTheScreen();
+    expect(view.getByText("42 %")).toBeOnTheScreen();
+    expect(view.getByText("Paso 1 de 3")).toBeOnTheScreen();
+    expect(view.getByTestId("update-progress-bar").props.accessibilityValue)
+      .toEqual({ min: 0, max: 100, now: 42 });
+    expect(view.getByTestId("update-progress-fill").props.style).toEqual({
+      width: "42%",
+    });
+    expect(view.queryByTestId("spinner")).toBeNull();
     expect(view.queryByText("Actualizar")).toBeNull();
-    expect(view.getByText("Más tarde")).toBeOnTheScreen();
+    expect(view.getByText("Ocultar")).toBeOnTheScreen();
+  });
+
+  it("shows a spinner and no bar for a step without a percentage", () => {
+    (useAppUpdatePrompt as jest.Mock).mockReturnValue({
+      isOpen: true,
+      view: {
+        ...OFFERED_VIEW,
+        noteBlocks: [],
+        primaryAction: null,
+        progress: {
+          label: "Instalando",
+          detail: "La app se cerrará al terminar.",
+          stepLabel: "Paso 3 de 3",
+          percent: null,
+          barValue: null,
+          fillStyle: null,
+        },
+      },
+      handlePrimaryAction,
+      handleDismiss,
+    });
+
+    const view = render(<AppUpdatePrompt />);
+
+    expect(view.getByText("Instalando")).toBeOnTheScreen();
+    expect(view.getByTestId("spinner")).toBeOnTheScreen();
+    expect(view.queryByTestId("update-progress-bar")).toBeNull();
+  });
+
+  it("shows a failure as a danger alert", () => {
+    (useAppUpdatePrompt as jest.Mock).mockReturnValue({
+      isOpen: true,
+      view: {
+        ...OFFERED_VIEW,
+        noteBlocks: [],
+        notice: { tone: "danger", text: "La instalación se canceló." },
+      },
+      handlePrimaryAction,
+      handleDismiss,
+    });
+
+    const view = render(<AppUpdatePrompt />);
+
+    expect(view.getByTestId("alert-danger")).toBeOnTheScreen();
+    expect(view.getByText("La instalación se canceló.")).toBeOnTheScreen();
   });
 
   it('treats the close control as "Más tarde"', () => {
