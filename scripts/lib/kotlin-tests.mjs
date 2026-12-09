@@ -21,7 +21,7 @@ const MODULE_INPUT_BASENAMES = ['expo-module.config.json', 'android/build.gradle
 
 /** Gradle module targets the Kotlin unit-test gate exercises, in `./gradlew` task-path form.
  *  Not exported: only `buildGradleTestArgs` below needs it. */
-const GRADLE_TEST_TASKS = [':sync-engine:testDebugUnitTest', ':foreground-sync-ticker:testDebugUnitTest'];
+const GRADLE_TEST_TASKS = [':sync-engine:testDebugUnitTest', ':foreground-sync-ticker:testDebugUnitTest', ':apk-updater:testDebugUnitTest'];
 
 /** Per-class coverage verification tasks (T3, sync-core-test-assurance): the CORE (100%) and
  *  IMPORTANT (80%) Kover rules configured in each module's `build.gradle`. `sync-engine` splits
@@ -37,18 +37,19 @@ const GRADLE_COVERAGE_VERIFY_TASKS = [
   ':sync-engine:koverVerifyCoreFloor',
   ':sync-engine:koverVerifyCoreFloorRunner',
   ':foreground-sync-ticker:koverVerifyDebug',
+  ':apk-updater:koverVerifyDebug',
 ];
 
-/** Android lint task targets for the same two modules (C3), in `./gradlew` task-path form.
+/** Android lint task targets for the same modules (C3), in `./gradlew` task-path form.
  *  Not exported: only `buildGradleTestArgs` below needs it. `lintDebug`, not `lintVital`: the
  *  release build already runs `lintVitalAnalyzeRelease` for every module, so this only needs the
  *  full debug lint ruleset lintVital's fatal-only subset does not cover (see
  *  .github/workflows/release.yml's own comment on the equivalent step for the full reasoning). */
-const GRADLE_LINT_TASKS = [':sync-engine:lintDebug', ':foreground-sync-ticker:lintDebug'];
+const GRADLE_LINT_TASKS = [':sync-engine:lintDebug', ':foreground-sync-ticker:lintDebug', ':apk-updater:lintDebug'];
 
 /**
  * Builds the full Gradle argv (task paths plus flags) for the unit-test invocation. Passing
- * `withLint: true` (C3) appends the Android lint tasks for the same two modules so both run in
+ * `withLint: true` (C3) appends the Android lint tasks for the same modules so all run in
  * ONE Gradle invocation -- one configuration phase, one daemon -- instead of the test run and a
  * separate `./gradlew :sync-engine:lintDebug :foreground-sync-ticker:lintDebug` afterwards.
  *

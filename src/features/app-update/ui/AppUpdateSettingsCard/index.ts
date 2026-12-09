@@ -1,0 +1,1 @@
+export { AppUpdateSettingsCard } from "./AppUpdateSettingsCard";
