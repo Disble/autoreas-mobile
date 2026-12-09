@@ -16,6 +16,10 @@ minimum Bridge version says so explicitly under its heading.
 
 ## [Unreleased]
 
+## [2.9.2] — 2026-12-09
+
+Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.
+
 ### Changed
 
 - The update dialog shows each step of an update (download, verification, install) as its own block with a progress bar and percentage, instead of a small line of text at the bottom.
