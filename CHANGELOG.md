@@ -16,6 +16,10 @@ minimum Bridge version says so explicitly under its heading.
 
 ## [Unreleased]
 
+### Changed
+
+- La app publicada ahora es solo para dispositivos de 64 bits (arm64), que son las tablets y teléfonos actuales, y la descarga pesa menos. Ya no se instala en teléfonos antiguos de 32 bits ni en emuladores de PC.
+
 ## [2.9.1] — 2026-12-08
 
 Same Bridge requirement as 2.8.0: the sync reports need Bridge 2.8.0 or newer; catalogue sync works with any Bridge 2.0.0 or later.

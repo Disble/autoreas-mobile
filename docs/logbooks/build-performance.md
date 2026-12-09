@@ -160,3 +160,20 @@ and the next one") is answered — it persisted entries no later run can read, w
 are now `cache-read-only: true`; and the C2/C7/C3 observations it asked for are the ones recorded
 under C5 (decision `run` against v1.6.0, `guard` at 1m 35s, `native` parallel at 10m 58s, single
 Gradle invocation at 10m 5s).
+
+### Reading C6 (v2.9.0) and the changes awaiting measurement — 2026-12-09
+
+| # | Date | Release | Run | Total | `guard` | Build step | Gradle | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| C6 | 2026-12-08 | v2.9.0 | `48199086543` | 32m 12s | 2m 06s | 27m 34s | 26m 02s, 1194 executed | `native` 11m 51s in parallel (Gradle 11m 17s, `317 actionable tasks: 285 executed, 32 from cache`); `publish` failed its last check on a 404 that cleared minutes later |
+
+From the v2.9.0 build log: 86 s pass before Gradle starts; the first task starts 57 s into Gradle;
+tasks tagged `armeabi-v7a`, `x86` and `x86_64` own about 582 s of wall time (the app's own CMake
+builds for those three run one after another for 5m 30s); `minifyReleaseWithR8` takes 212 s.
+First-attempt totals of the last six releases range from 24m 05s (v2.8.0) to 33m 41s (v2.6.0) on
+the same workflow, so about ten minutes of any single number is runner and network variance.
+
+**Not measured yet** (`odd/tasks/release-speed.md`). The next release must record: the build step
+with `arm64-v8a` only; the wall clock now that `build` starts with `guard`; and, once
+`release-cache.yml` has run on `main`, whether `native` and `build` log `Basic caching restored
+from cache key` and how long the restore takes.

@@ -21,8 +21,11 @@ APK on GitHub's runners and publishes it to GitHub Releases with its SHA-256 che
 | Distribution | sideload only; the app is not on Google Play |
 | Wall clock | ~30 minutes from pushed tag. Measured: 29m45s on `v1.0.0`, 27m03s on `v1.0.1`. |
 
-The `guard` job fails within about three minutes when it is going to fail. That is why it is a
-separate job — a bad tag costs three minutes, not a twenty-minute Gradle build.
+The `guard` job fails within about three minutes when it is going to fail. Since 2026-12-08 the
+`build` job starts together with it instead of after it, so a good release does not wait for the
+guard; a bad tag costs one discarded build, and `publish` never runs unless `guard` succeeded.
+The release APK carries `arm64-v8a` only (owner decision, 2026-12-08); a guard in `build` fails
+the release if it carries any other architecture.
 
 ---
 
@@ -380,6 +383,7 @@ it does not enforce it. When you change the pipeline, change these together:
 | File | Owns |
 | --- | --- |
 | [`.github/workflows/release.yml`](../.github/workflows/release.yml) | the tag trigger, both jobs and every guard |
+| [`.github/workflows/release-cache.yml`](../.github/workflows/release-cache.yml) | writes, on `main`, the Gradle cache a release reads; no secret, publishes nothing |
 | [`eas.json`](../eas.json) | `appVersionSource: remote` and `production.android.buildType: apk` |
 | [`app.json`](../app.json) | `expo.version`, the single source of the version |
 | [`.claude/skills/mobile-release/SKILL.md`](../.claude/skills/mobile-release/SKILL.md) | the agent-facing copy of this procedure |
